@@ -8,7 +8,8 @@ import { C, F, R, S, T, TOUCH_TARGET, alpha } from '../theme';
 import { useUI, closeModal, openModal, toast } from '../state/uiStore';
 import { useApp, sessionsOf, streakOf, workoutsOf } from '../state/appStore';
 import { useExec } from '../state/execStore';
-import { GOALS, GROUPS, TECHS, TECH_KEYS, allExercises, estMinutes, exById, flowText, fmtDate, fmtKg, fmtVol, mmss, newItem, setExerciseCatalog, timeAgo, todayKey } from '../domain/library';
+import { GOALS, TECHS, TECH_KEYS, allExercises, estMinutes, exById, flowText, fmtDate, fmtKg, fmtVol, mmss, newItem, setExerciseCatalog, timeAgo, todayKey } from '../domain/library';
+import { getExerciseGroups } from '../domain/exerciseGroups';
 import { Student, Technique, WORKOUT_DAYS } from '../domain/types';
 import { Avatar, Btn, Card, Chip, Empty, Field, IconBtn, Input, Kicker, Row, Select, Spacer, TechBadge, TechSig } from '../components/ui';
 import { DemoPlayer } from '../components/DemoPlayer';
@@ -427,7 +428,7 @@ function Picker() {
     () => new Set((d?.items ?? []).map((item) => item.exId)),
     [d?.items],
   );
-  const groups = ['Todos', ...Array.from(new Set(catalog.map((e) => e.group)))];
+  const groups = getExerciseGroups(catalog);
   const equipment = ['Todos', ...Array.from(new Set(catalog.map((e) => e.equip)))];
   const list = catalog.filter((e) =>
     (g === 'Todos' || e.group === g)
@@ -629,7 +630,7 @@ function PartnerPicker({ itemIndex }: { itemIndex: number }) {
   const [g, setG] = React.useState('Todos');
   const { height } = useWindowDimensions();
   const catalog = allExercises();
-  const groups = ['Todos', ...Array.from(new Set(catalog.map((e) => e.group)))];
+  const groups = getExerciseGroups(catalog);
   const list = catalog.filter((e) => (g === 'Todos' || e.group === g) && (!q || e.name.toLowerCase().includes(q.toLowerCase())));
 
   return (

@@ -1,3 +1,5 @@
+import { inferExerciseGroup } from './exerciseGroups';
+
 export interface MediaCatalogEntry {
   name: string;
   videoPath: string;
@@ -432,19 +434,6 @@ function normalize(value: string): string {
     .trim();
 }
 
-const GROUP_RULES: Array<[string, RegExp]> = [
-  ['Core', /abdom|prancha|crunch|\bcore\b|obliqu|tesoura|roda abdominal|sit.?up|russian twist|hollow|dead bug|leg raise|elevacao de joelhos|elevacao de pernas|pallof|rotacao de tronco|bird dog|l.?sit|bandeira do dragao|dragonfly|mountain climber|canivete|toes to bar/],
-  ['Braços', /biceps|triceps|rosca|\bcurl\b|kickback|skull crusher|extensao de cotovelo|extensao de punho|tate press|jm press|paralelas nas argolas|paralelas com enfase no triceps/],
-  ['Ombros', /ombro|shoulder|desenvolvimento|elevacao lateral(?! da perna)|elevacao frontal|elevacao em y|elevacao escapular|encolhimento|crucifixo inverso|face pull|upright row|pull apart|volta ao mundo|halo com kettlebell|elevacao de anilha acima da cabeca|elevacao nas argolas/],
-  ['Peito', /peito|supino|crucifixo|crossover|peck.?deck|voador|flexao|chest|push.?up|bench press|svend press|pullover|press under|paralelas.*peito/],
-  ['Pernas', /perna|agach|leg press|quadriceps|extensora|flexora|panturrilha|stiff|levantamento terra|deadlift|afundo|passada|lunge|gluteo|abdutora|adutora|hamstring|hip thrust|elevacao pelvica|abducao de quadril|aducao de quadril|glute ham|pull through|good morning|sissy|ponte de gluteos|frog pumps|swing com kettlebell|subida no banco/],
-  ['Costas', /costas|remada|puxada|lat\b|pulldown|barra fixa|\bremo\b|\brow\b|hiperextensao|extensao lombar|front lever|super.?homem|landmine|muscle.?up/],
-  ['Cardio', /cardio|aerob|bicicleta|ciclismo|eliptico|esteira|corrida|boxe|boxing|skipping|hiit|corda naval|salto|pular|polichinelos|spinning|esqui|treno|natacao|caminhada|patinacao|simulador de escadas|aquecimento|burpee|ski erg/],
-  ['Corpo inteiro', /clean|jerk|hang clean|marcha do urso|bear crawl|farmer|arremesso|lancamento|thruster|push press|snatch|homem aranha/],
-  ['Mobilidade', /yoga|alongamento|cao de cabeca para baixo|mobilidade|stretch|pilates/],
-  ['Pescoço', /pescoco|neck/],
-];
-
 const EQUIPMENT_RULES: Array<[string, RegExp]> = [
   ['Barra W', /barra w|barra ez|ez bar/],
   ['Halteres', /halter|dumbbell|caminhada do fazendeiro|farmer|elevacao escapular/],
@@ -478,7 +467,7 @@ export const EXERCISE_MEDIA: Record<string, MediaCatalogEntry> = Object.entries(
     const source = normalize(`${media.name} ${media.videoPath}`);
     catalog[id] = {
       ...media,
-      group: categoryFor(source, GROUP_RULES),
+      group: inferExerciseGroup(`${media.name} ${media.videoPath}`) ?? 'Outros',
       equip: categoryFor(source, EQUIPMENT_RULES),
     };
     return catalog;

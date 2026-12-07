@@ -8,7 +8,8 @@ import { F } from '../theme';
 import { WEB } from '../components/dashboard';
 import { useBuilder } from '../state/builderStore';
 import { toast } from '../state/uiStore';
-import { GROUPS, newItem } from '../domain/library';
+import { newItem } from '../domain/library';
+import { getExerciseGroups } from '../domain/exerciseGroups';
 import { Exercise } from '../domain/types';
 import { getImageUrl, getVideoUrl } from '../data/videoMap';
 
@@ -199,6 +200,7 @@ export default function ExerciseLibraryModal({ visible, onClose, catalog }: {
     () => new Set((draft?.items ?? []).map((item) => item.exId)),
     [draft?.items],
   );
+  const groups = getExerciseGroups(catalog);
 
   const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR');
   const list = catalog.filter((exercise) => (
@@ -306,7 +308,7 @@ export default function ExerciseLibraryModal({ visible, onClose, catalog }: {
             </View>
 
             <View style={s.filters}>
-              <FilterSelect label="Grupo muscular" value={group} options={GROUPS} onChange={setGroup} />
+              <FilterSelect label="Grupo muscular" value={group} options={groups} onChange={setGroup} />
               <FilterSelect label="Equipamento" value={equipment} options={EQUIPMENTS} onChange={setEquipment} />
             </View>
           </View>

@@ -1,6 +1,7 @@
 import { supabase } from './client';
 import { LIB, setExerciseCatalog } from '../domain/library';
 import { EXERCISE_MEDIA } from '../domain/mediaCatalog';
+import { inferExerciseGroup } from '../domain/exerciseGroups';
 import { Exercise } from '../domain/types';
 import { registerExerciseMedia } from './videoMap';
 
@@ -126,12 +127,15 @@ export async function loadExerciseCatalog(): Promise<Exercise[]> {
       const mediaFallback = EXERCISE_MEDIA[row.id];
       const rawGroup = (row.muscle_group ?? '').trim();
       const rawEquipment = (row.equipment ?? '').trim();
+      const name = rawName && !/^\d+$/.test(rawName)
+        ? rawName
+        : mediaFallback?.name || rawName || row.id;
       return {
         id: row.id,
-        name: rawName && !/^\d+$/.test(rawName)
-          ? rawName
-          : mediaFallback?.name || rawName || row.id,
-        group: rawGroup && rawGroup !== 'Outros' ? rawGroup : mediaFallback?.group || rawGroup || 'Outros',
+        name,
+        group: rawGroup && rawGroup !== 'Outros'
+          ? rawGroup
+          : inferExerciseGroup(name) || mediaFallback?.group || rawGroup || 'Outros',
         equip: rawEquipment && rawEquipment !== 'Outros'
           ? rawEquipment
           : mediaFallback?.equip || rawEquipment || 'Outros',

@@ -2,6 +2,8 @@ import { C, TECH_COLOR } from '../theme';
 import { Exercise, TechMeta, Technique, Tempo, WorkoutItem } from './types';
 import { EXERCISE_MEDIA } from './mediaCatalog';
 
+export { GROUPS } from './exerciseGroups';
+
 export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 export const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 
@@ -77,7 +79,6 @@ export const LIB: Exercise[] = [
   { id: 'abd-supra', name: 'Abdominal supra', group: 'Core', equip: 'Solo', rig: 'crunch', cue: 'Enrole a coluna tirando as escápulas do chão, solte o ar na subida.' },
 ];
 
-export const GROUPS = ['Todos', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Braços', 'Core'];
 export const GOALS = ['Hipertrofia', 'Emagrecimento', 'Força', 'Condicionamento'];
 
 /** Catalogo efetivo: começa com os 28 curados e pode ser ampliado com os
