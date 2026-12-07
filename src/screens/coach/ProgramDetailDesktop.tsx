@@ -330,7 +330,7 @@ function WorkoutCard({ workout, onEdit, onStart, onDelete }: {
             (hovered || pressed) && styles.secondaryButtonHover,
           ]}
         >
-          <Ionicons name="create-outline" size={15} color={WEB.muted} />
+          <Ionicons name="create-outline" size={15} color="#D1D5DB" />
         </Pressable>
         <Pressable
           onPress={onDelete}
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
   startButtonHover: { backgroundColor: '#BE123C' },
   startButtonText: { color: WEB.text, fontFamily: F.bodyB, fontSize: 9 },
   iconButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: WEB.border, borderRadius: 8 },
-  deleteButton: { backgroundColor: '#0A0B0E' },
+  deleteButton: { backgroundColor: 'rgba(225, 29, 72, 0.08)', borderColor: 'rgba(225, 29, 72, 0.24)' },
   deleteButtonHover: { backgroundColor: 'rgba(225, 29, 72, 0.12)', borderColor: 'rgba(225, 29, 72, 0.35)' },
   rulesHeading: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14 },
   rulesIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(225, 29, 72, 0.12)', borderRadius: 8 },

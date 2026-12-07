@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ImageSourcePropType } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +11,7 @@ import { estMinutes } from '../../domain/library';
 import { openModal } from '../../state/uiStore';
 import { Student, Workout } from '../../domain/types';
 import { haptic } from '../../services/native';
-import { getWorkoutPhotoBackground } from '../../domain/workoutImages';
+import { getWorkoutPhotoBackgrounds } from '../../domain/workoutImages';
 import { Loader, Screen } from '../../components/ui';
 import { Topbar } from '../../components/Topbar';
 import { LinearGradient } from '../../components/LinearGradient';
@@ -61,6 +62,8 @@ export default function Workouts() {
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }, [filter, query, workouts, students]);
 
+  const workoutImages = React.useMemo(() => getWorkoutPhotoBackgrounds(list), [list]);
+
   const askDelete = (workout: Workout) => openModal({
     type: 'confirm',
     title: 'Excluir treino?',
@@ -70,10 +73,11 @@ export default function Workouts() {
     onConfirm: () => deleteWorkout(workout.id),
   });
 
-  const renderCard = (workout: Workout) => (
+  const renderCard = (workout: Workout, backgroundImage: ImageSourcePropType) => (
     <WorkoutCard
       key={workout.id}
       workout={workout}
+      backgroundImage={backgroundImage}
       student={students.find((student) => student.id === workout.studentId)}
       grid={isDesktop}
       onEdit={() => nav.navigate('Builder', { id: workout.id })}
@@ -155,7 +159,9 @@ export default function Workouts() {
       {!ready ? (
         <View style={ss.loading}><Loader label="Carregando treinos" /></View>
       ) : list.length ? (
-        <View style={[ss.list, isDesktop && ss.listDesktop]}>{list.map(renderCard)}</View>
+        <View style={[ss.list, isDesktop && ss.listDesktop]}>
+          {list.map((workout, index) => renderCard(workout, workoutImages[index]))}
+        </View>
       ) : workouts.length === 0 ? (
         <View style={ss.emptyWrap}>
           <Ionicons name="barbell-outline" size={32} color="#E8112D" />
@@ -192,9 +198,10 @@ export default function Workouts() {
 }
 
 function WorkoutCard({
-  workout, student, grid, onEdit, onStudent, onPreview, onDuplicate, onDelete,
+  workout, backgroundImage, student, grid, onEdit, onStudent, onPreview, onDuplicate, onDelete,
 }: {
   workout: Workout;
+  backgroundImage: ImageSourcePropType;
   student?: Student;
   grid?: boolean;
   onEdit: () => void;
@@ -212,7 +219,7 @@ function WorkoutCard({
   return (
     <View style={[ss.card, grid && ss.cardGrid]}>
       <RightAlignedCoverImage
-        source={getWorkoutPhotoBackground(workout.focus, workout.title)}
+        source={backgroundImage}
         sourceAspectRatio={3}
       />
       <LinearGradient

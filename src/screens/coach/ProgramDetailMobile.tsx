@@ -233,7 +233,7 @@ function WorkoutRow({ workout, letter, onEdit, onStart, onDelete }: {
             <Ionicons
               name="create-outline"
               size={20}
-              color={pressed || hovered ? '#FFFFFF' : '#6B7280'}
+              color={pressed || hovered ? '#FFFFFF' : '#D1D5DB'}
             />
           )}
         </Pressable>
@@ -248,7 +248,7 @@ function WorkoutRow({ workout, letter, onEdit, onStart, onDelete }: {
             <Ionicons
               name="trash-outline"
               size={20}
-              color={pressed || hovered ? '#E11D48' : '#6B7280'}
+              color="#E11D48"
             />
           )}
         </Pressable>
