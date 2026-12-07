@@ -33,6 +33,28 @@ const WORKOUT_PHOTO_IMAGES: Record<'biceps' | 'peito' | 'pernas' | 'costas' | 'f
   funcional: require('../../assets/images/workouts/treino-funcional.png'),
 };
 
+const TODAY_WORKOUT_PHOTOS: Record<
+  Exclude<keyof typeof WORKOUT_PHOTO_IMAGES, 'funcional'>,
+  { source: ImageSourcePropType; aspectRatio: number }
+> = {
+  biceps: {
+    source: require('../../assets/images/workouts/treino-hoje-biceps.png'),
+    aspectRatio: 1643 / 957,
+  },
+  peito: {
+    source: require('../../assets/images/workouts/treino-hoje-peito.png'),
+    aspectRatio: 1640 / 959,
+  },
+  pernas: {
+    source: require('../../assets/images/workouts/treino-hoje-pernas.png'),
+    aspectRatio: 1643 / 957,
+  },
+  costas: {
+    source: require('../../assets/images/workouts/treino-hoje-costas.png'),
+    aspectRatio: 1639 / 960,
+  },
+};
+
 type WorkoutPhotoKey = keyof typeof WORKOUT_PHOTO_IMAGES;
 
 const WORKOUT_PHOTO_KEYS: WorkoutPhotoKey[] = ['biceps', 'peito', 'pernas', 'costas', 'funcional'];
@@ -59,6 +81,11 @@ function getWorkoutPhotoKey(focus?: string | null, title?: string | null): Worko
 
 export function getWorkoutPhotoBackground(focus?: string | null, title?: string | null): ImageSourcePropType {
   return WORKOUT_PHOTO_IMAGES[getWorkoutPhotoKey(focus, title)];
+}
+
+export function getTodayWorkoutPhoto(focus?: string | null, title?: string | null) {
+  const key = getWorkoutPhotoKey(focus, title);
+  return key === 'funcional' ? null : TODAY_WORKOUT_PHOTOS[key];
 }
 
 export function getWorkoutPhotoBackgrounds(workouts: Workout[]): ImageSourcePropType[] {

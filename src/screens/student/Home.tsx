@@ -16,7 +16,7 @@ import { RightAlignedCoverImage } from '../../components/RightAlignedCoverImage'
 import { openModal } from '../../state/uiStore';
 import { buildStudentPublicationNotifications } from '../../domain/studentNotifications';
 import {
-  getWorkoutPhotoBackground, getWorkoutPhotoBackgroundMap,
+  getTodayWorkoutPhoto, getWorkoutPhotoBackground, getWorkoutPhotoBackgroundMap,
 } from '../../domain/workoutImages';
 import BrandIdentity from '../../components/BrandIdentity';
 
@@ -89,6 +89,7 @@ export default function StudentHome() {
   const visibleAssigned = assigned.slice(0, 3);
   const workoutImageById = getWorkoutPhotoBackgroundMap(workouts);
   const w = workoutForToday(st.id, workouts);
+  const todayWorkoutPhoto = w ? getTodayWorkoutPhoto(w.focus, w.title) : null;
   const doneToday = mine.some((item) => item.date === todayKey());
   const streak = streakOf(st.id, sessions);
   const doneSet = new Set(mine.map((item) => item.date));
@@ -166,10 +167,24 @@ export default function StudentHome() {
         </View>
 
         {w ? (
-          <View style={s.heroCard}>
+          <View style={[
+            s.heroCard,
+            todayWorkoutPhoto
+              ? {
+                width: '100%',
+                maxWidth: todayWorkoutPhoto.aspectRatio * 250,
+                aspectRatio: todayWorkoutPhoto.aspectRatio,
+                alignSelf: 'center',
+              }
+              : s.heroCardFixed,
+          ]}>
             <RightAlignedCoverImage
-              source={workoutImageById.get(w.id) ?? getWorkoutPhotoBackground(w.focus, w.title)}
-              sourceAspectRatio={3}
+              source={
+                todayWorkoutPhoto?.source
+                ?? workoutImageById.get(w.id)
+                ?? getWorkoutPhotoBackground(w.focus, w.title)
+              }
+              sourceAspectRatio={todayWorkoutPhoto?.aspectRatio ?? 3}
             />
             <LinearGradient
               colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
@@ -389,7 +404,8 @@ const s = StyleSheet.create({
     paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1,
   },
   streakText: { fontFamily: F.bodyB, fontSize: 14 },
-  heroCard: { height: 240, borderRadius: 20, overflow: 'hidden', marginTop: 24, backgroundColor: '#141519' },
+  heroCard: { borderRadius: 20, overflow: 'hidden', marginTop: 24, backgroundColor: '#141519' },
+  heroCardFixed: { height: 240 },
   heroOverlay: { ...StyleSheet.absoluteFillObject },
   heroContent: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 20 },
   heroKicker: { color: '#E8112D', fontFamily: F.bodyB, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase' },
