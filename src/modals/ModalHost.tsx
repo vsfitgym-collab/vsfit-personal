@@ -158,7 +158,7 @@ export default function ModalHost() {
                 {modal.type === 'message' && <Message />}
                 {modal.type === 'notifications' && <NotificationCenter />}
                 {modal.type === 'confirm' && <Confirm {...modal} />}
-                {modal.type === 'unsaved' && <Unsaved />}
+                {modal.type === 'unsaved' && <Unsaved fallbackTab={modal.fallbackTab} />}
               </ScrollView>
             )}
           </Animated.View>
@@ -1273,7 +1273,7 @@ function Confirm({ title, body, confirmLabel, danger, onConfirm }: any) {
   );
 }
 
-function Unsaved() {
+function Unsaved({ fallbackTab }: { fallbackTab?: string }) {
   const upsert = useApp((s) => s.upsertWorkout);
   const draft = useBuilder((s) => s.draft);
   const setDirty = useBuilder((s) => s.setDirty);
@@ -1282,13 +1282,13 @@ function Unsaved() {
       <Head title="Alterações não salvas" sub={'O que fazer com “' + (draft?.title || 'treino sem nome') + '”?'} />
       <Row gap={9} style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         <Btn label="Continuar editando" variant="quiet" onPress={closeModal} />
-        <Btn label="Descartar" variant="danger" onPress={() => { setDirty(false); closeModal(); goBack(); }} />
+        <Btn label="Descartar" variant="danger" onPress={() => { setDirty(false); closeModal(); goBack(fallbackTab); }} />
         <Btn label="Salvar" icon="checkmark" variant="orange" onPress={async () => {
           const d = draft;
           if (!d?.title.trim() || !d.items.length) { toast('Preencha nome e ao menos um exercício.', 'err'); return; }
           try {
             d.updatedAt = Date.now(); await upsert({ ...d }); setDirty(false);
-            closeModal(); goBack(); toast('Treino salvo.', 'ok');
+            closeModal(); goBack(fallbackTab); toast('Treino salvo.', 'ok');
           } catch (error: any) {
             toast(error?.code === '23503'
               ? 'Erro ao salvar: Um dos exercícios selecionados não foi encontrado no banco. Tente recarregar a biblioteca.'

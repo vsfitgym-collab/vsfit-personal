@@ -633,7 +633,7 @@ export default function BuilderWeb() {
   };
 
   const back = () => {
-    if (dirty) { openModal({ type: 'unsaved' }); return; }
+    if (dirty) { openModal({ type: 'unsaved', fallbackTab: 'Workouts' }); return; }
     leaveBuilder();
   };
 

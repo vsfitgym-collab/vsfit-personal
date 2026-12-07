@@ -1,7 +1,7 @@
 ﻿import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { F, alpha } from '../../theme';
 import { generateUUID, useApp } from '../../state/appStore';
@@ -12,6 +12,7 @@ import { loadExerciseCatalog, loadExerciseIds } from '../../data/exerciseCatalog
 import { Technique, Workout, WorkoutItem, WORKOUT_DAYS } from '../../domain/types';
 import { VIDEO_MAP, getImageUrl } from '../../data/videoMap';
 import { useBuilder } from '../../state/builderStore';
+import { goBack } from '../../navigationRef';
 
 const RANGE: Record<string, [number, number, number]> = {
   sets: [1, 8, 1], repsMin: [1, 50, 1], repsMax: [1, 50, 1], load: [0, 600, 2.5], rest: [15, 300, 5],
@@ -45,7 +46,6 @@ export function makeDraft(id?: string, studentId?: string, programId?: string | 
 }
 
 export default function Builder() {
-  const nav = useNavigation<any>();
   const route = useRoute<any>();
   const insets = useSafeAreaInsets();
   const students = useApp((s) => s.students);
@@ -113,7 +113,7 @@ export default function Builder() {
       });
       setDirty(false);
       toast('Treino salvo.', 'ok');
-      nav.goBack();
+      goBack('Workouts');
     } catch (error: any) {
       if (error?.code === '23503') {
         toast('Erro ao salvar: Um dos exercícios selecionados não foi encontrado no banco. Tente recarregar a biblioteca.', 'err');
@@ -123,7 +123,10 @@ export default function Builder() {
     }
   };
 
-  const back = () => { if (dirty) openModal({ type: 'unsaved' }); else nav.goBack(); };
+  const back = () => {
+    if (dirty) openModal({ type: 'unsaved', fallbackTab: 'Workouts' });
+    else goBack('Workouts');
+  };
   const withVideo = d.items.filter((i) => VIDEO_MAP[i.exId] || i.video).length;
   const focusOptions = [...new Set([...GOALS, d.focus].filter(Boolean))].map((value) => ({ value, label: value }));
   const headerTitle = d.title.trim() || (route.params?.id ? 'Editar treino' : 'Novo treino');

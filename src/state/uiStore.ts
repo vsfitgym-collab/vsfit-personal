@@ -23,7 +23,7 @@ export type ModalSpec =
   | { type: 'message' }
   | { type: 'notifications' }
   | { type: 'confirm'; title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void }
-  | { type: 'unsaved' };
+  | { type: 'unsaved'; fallbackTab?: string };
 
 interface UIState {
   toasts: Toast[];
