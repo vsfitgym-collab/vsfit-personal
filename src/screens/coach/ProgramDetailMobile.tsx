@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ImageSourcePropType } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { F } from '../../theme';
@@ -10,7 +11,7 @@ import { useApp } from '../../state/appStore';
 import { useExec } from '../../state/execStore';
 import { openModal, toast } from '../../state/uiStore';
 import { estMinutes } from '../../domain/library';
-import { getWorkoutPhotoBackground } from '../../domain/workoutImages';
+import { getWorkoutPhotoBackground, getWorkoutPhotoBackgroundMap } from '../../domain/workoutImages';
 import { programPeriod, programStatus, ProgramStatus, sortWorkoutsByDay, studentProfileId, workoutLetter } from '../../domain/programs';
 import { Workout } from '../../domain/types';
 import { shareProgramPdf } from '../../services/programPdf';
@@ -67,6 +68,7 @@ export default function ProgramDetail() {
 
   const status = programStatus(program);
   const list = sortWorkoutsByDay(workouts.filter((w) => w.programId === program.id));
+  const workoutImageById = getWorkoutPhotoBackgroundMap(workouts);
   const student = students.find((s) => studentProfileId(s) === program.studentId);
   const studentWorkoutId = student?.id ?? null;
 
@@ -130,6 +132,7 @@ export default function ProgramDetail() {
             <React.Fragment key={workout.id}>
               <WorkoutRow
                 workout={workout}
+                backgroundImage={workoutImageById.get(workout.id) ?? getWorkoutPhotoBackground(workout.focus, workout.title)}
                 letter={workoutLetter(index)}
                 onEdit={() => nav.navigate('Builder', { id: workout.id, programId: program.id })}
                 onStart={() => start(workout)}
@@ -165,8 +168,9 @@ function SettingRow({ icon, label, value }: { icon: 'document-outline' | 'trash-
   );
 }
 
-function WorkoutRow({ workout, letter, onEdit, onStart, onDelete }: {
+function WorkoutRow({ workout, backgroundImage, letter, onEdit, onStart, onDelete }: {
   workout: Workout;
+  backgroundImage: ImageSourcePropType;
   letter: string;
   onEdit: () => void;
   onStart: () => void;
@@ -180,7 +184,7 @@ function WorkoutRow({ workout, letter, onEdit, onStart, onDelete }: {
 
   return (
     <View style={[pd.card, { borderLeftColor: dayStyle.accent }]}>
-      <RightAlignedCoverImage source={getWorkoutPhotoBackground(workout.focus, workout.title)} sourceAspectRatio={3} />
+      <RightAlignedCoverImage source={backgroundImage} sourceAspectRatio={3} />
       <LinearGradient
         colors={['rgba(10,11,14,0.62)', 'rgba(10,11,14,0.38)', 'rgba(10,11,14,0.16)']}
         start={{ x: 0, y: 0.5 }}

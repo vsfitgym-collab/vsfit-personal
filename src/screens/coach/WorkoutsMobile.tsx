@@ -11,7 +11,7 @@ import { estMinutes } from '../../domain/library';
 import { openModal } from '../../state/uiStore';
 import { Student, Workout } from '../../domain/types';
 import { haptic } from '../../services/native';
-import { getWorkoutPhotoBackgrounds } from '../../domain/workoutImages';
+import { getWorkoutPhotoBackground, getWorkoutPhotoBackgroundMap } from '../../domain/workoutImages';
 import { Loader, Screen } from '../../components/ui';
 import { Topbar } from '../../components/Topbar';
 import { LinearGradient } from '../../components/LinearGradient';
@@ -62,7 +62,7 @@ export default function Workouts() {
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }, [filter, query, workouts, students]);
 
-  const workoutImages = React.useMemo(() => getWorkoutPhotoBackgrounds(list), [list]);
+  const workoutImageById = React.useMemo(() => getWorkoutPhotoBackgroundMap(workouts), [workouts]);
 
   const askDelete = (workout: Workout) => openModal({
     type: 'confirm',
@@ -73,11 +73,11 @@ export default function Workouts() {
     onConfirm: () => deleteWorkout(workout.id),
   });
 
-  const renderCard = (workout: Workout, backgroundImage: ImageSourcePropType) => (
+  const renderCard = (workout: Workout) => (
     <WorkoutCard
       key={workout.id}
       workout={workout}
-      backgroundImage={backgroundImage}
+      backgroundImage={workoutImageById.get(workout.id) ?? getWorkoutPhotoBackground(workout.focus, workout.title)}
       student={students.find((student) => student.id === workout.studentId)}
       grid={isDesktop}
       onEdit={() => nav.navigate('Builder', { id: workout.id })}
@@ -160,7 +160,7 @@ export default function Workouts() {
         <View style={ss.loading}><Loader label="Carregando treinos" /></View>
       ) : list.length ? (
         <View style={[ss.list, isDesktop && ss.listDesktop]}>
-          {list.map((workout, index) => renderCard(workout, workoutImages[index]))}
+          {list.map(renderCard)}
         </View>
       ) : workouts.length === 0 ? (
         <View style={ss.emptyWrap}>

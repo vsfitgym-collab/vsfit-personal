@@ -74,6 +74,19 @@ export function getWorkoutPhotoBackgrounds(workouts: Workout[]): ImageSourceProp
   });
 }
 
+export function getWorkoutPhotoBackgroundMap(workouts: Workout[]): Map<string, ImageSourcePropType> {
+  const seen = new Set<string>();
+  const orderedWorkouts = workouts
+    .filter((workout) => {
+      if (seen.has(workout.id)) return false;
+      seen.add(workout.id);
+      return true;
+    })
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const images = getWorkoutPhotoBackgrounds(orderedWorkouts);
+  return new Map(orderedWorkouts.map((workout, index) => [workout.id, images[index]]));
+}
+
 function getMuscleImageKey(...values: Array<string | null | undefined>): MuscleImageKey {
   const text = values.filter(Boolean).join(' ').toLocaleLowerCase('pt-BR');
 
