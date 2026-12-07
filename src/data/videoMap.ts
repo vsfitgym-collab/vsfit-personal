@@ -44,6 +44,16 @@ const FILE: Record<string, string> = {
   'abd-supra': '0073-abdominal',
 };
 
+const MEDIA_ALIASES: Record<string, string> = {
+  ex_desenvolvimento: '0221',
+  ex_elevacao_lateral: '0193',
+  ex_rosca_direta: '0030',
+  ex_rosca_martelo: '0134',
+  ex_rosca_concentrada: '0072',
+  ex_triceps_corda: '0393',
+  ex_triceps_frances: '0224',
+};
+
 const ANDROID_FILE: Record<string, string> = {
   'remada-baixa': '0288-remada-baixa-com-triangulo-polia',
   'agacho': '0347-agachamento-barra',
@@ -63,29 +73,41 @@ function fileFor(exId: string): string | undefined {
 const EXTRA: Record<string, { video: string; image: string }> = {};
 export function registerExerciseMedia(id: string, video: string, image: string) {
   EXTRA[id] = { video, image };
+  if (video) {
+    videoMap[id] = video;
+    Object.entries(MEDIA_ALIASES).forEach(([alias, mediaId]) => {
+      if (mediaId === id) videoMap[alias] = video;
+    });
+  }
 }
 
 export function getVideoUrl(exId: string, override?: string): string {
   if (override && override.trim()) return override.trim();
-  const f = fileFor(exId);
-  if (f) {
-    const url = BASE + '/videos/' + f + '.mp4';
-    return exId === 'supino-reto' ? url + '?fit=safe-v2' : url;
+  const ids = [exId, MEDIA_ALIASES[exId]].filter((id): id is string => !!id);
+  for (const id of ids) {
+    const f = fileFor(id);
+    if (f) {
+      const url = BASE + '/videos/' + f + '.mp4';
+      return id === 'supino-reto' ? url + '?fit=safe-v2' : url;
+    }
+    if (Platform.OS === 'android' && /^\d{4}$/.test(id)) {
+      const media = EXERCISE_MEDIA[id];
+      if (media) return `${BASE}/${media.videoPath}`;
+    }
+    if (EXTRA[id]?.video) return EXTRA[id].video;
   }
-  if (Platform.OS === 'android' && /^\d{4}$/.test(exId)) {
-    const media = EXERCISE_MEDIA[exId];
-    if (media) return `${BASE}/${media.videoPath}`;
-  }
-  return EXTRA[exId]?.video ?? '';
+  return '';
 }
 
 export function getImageUrl(exId: string): string {
-  const f = fileFor(exId);
-  if (f) return imageUrl(f.split('-')[0]);
-  if (Platform.OS === 'android' && /^\d{4}$/.test(exId)) {
-    return imageUrl(exId);
+  const ids = [exId, MEDIA_ALIASES[exId]].filter((id): id is string => !!id);
+  for (const id of ids) {
+    const f = fileFor(id);
+    if (f) return imageUrl(f.split('-')[0]);
+    if (Platform.OS === 'android' && /^\d{4}$/.test(id)) return imageUrl(id);
+    if (EXTRA[id]?.image) return EXTRA[id].image;
   }
-  return EXTRA[exId]?.image ?? '';
+  return '';
 }
 
 // usado no chip "video ok" do Builder
@@ -100,5 +122,8 @@ if (Platform.OS === 'android') {
     videoMap[id] = `${BASE}/${media.videoPath}`;
   });
 }
+Object.entries(MEDIA_ALIASES).forEach(([alias, mediaId]) => {
+  if (videoMap[mediaId]) videoMap[alias] = videoMap[mediaId];
+});
 
 export const VIDEO_MAP = videoMap;

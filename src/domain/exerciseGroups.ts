@@ -32,10 +32,20 @@ export function inferExerciseGroup(name: string): string | null {
   return GROUP_RULES.find(([, pattern]) => pattern.test(source))?.[0] ?? null;
 }
 
+export function normalizeExerciseGroup(group: string): string {
+  const value = group.trim();
+  const normalized = normalize(value);
+
+  if (['biceps', 'triceps', 'biceps e triceps', 'bracos'].includes(normalized)) return 'Braços';
+  if (normalized === 'ombro' || normalized === 'ombros') return 'Ombros';
+
+  return GROUPS.find((knownGroup) => normalize(knownGroup) === normalized) ?? value;
+}
+
 export function getExerciseGroups(exercises: Pick<Exercise, 'group'>[]): string[] {
   const available = new Set(
     exercises
-      .map((exercise) => exercise.group.trim())
+      .map((exercise) => normalizeExerciseGroup(exercise.group))
       .filter((group) => group && group !== 'Outros'),
   );
   const knownGroups = GROUPS.filter((group) => group !== 'Todos' && available.has(group));
