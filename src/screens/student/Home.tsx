@@ -1,6 +1,5 @@
 import React from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import type { ImageSourcePropType, ImageStyle, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +16,7 @@ import { RightAlignedCoverImage } from '../../components/RightAlignedCoverImage'
 import { openModal } from '../../state/uiStore';
 import { buildStudentPublicationNotifications } from '../../domain/studentNotifications';
 import {
-  getWorkoutCardImageForFocus, getWorkoutPhotoBackgrounds,
+  getWorkoutPhotoBackground, getWorkoutPhotoBackgroundMap,
 } from '../../domain/workoutImages';
 import BrandIdentity from '../../components/BrandIdentity';
 
@@ -37,43 +36,6 @@ function nextWorkout(workouts: Workout[], studentId: string) {
     if (workout) return { workout, day: WORKOUT_DAYS[(today + i) % WORKOUT_DAYS.length], inDays: i };
   }
   return null;
-}
-
-/** Imagem local por grupo muscular, com fallback visual se o asset falhar. */
-function MuscleImage({ focus, title, imageSource, style, iconSize = 20 }: {
-  focus?: string | null;
-  title?: string | null;
-  imageSource?: ImageSourcePropType;
-  style: StyleProp<ImageStyle>;
-  iconSize?: number;
-}) {
-  const [failed, setFailed] = React.useState(false);
-  const source = imageSource ?? getWorkoutCardImageForFocus(focus, title);
-
-  React.useEffect(() => setFailed(false), [source]);
-
-  if (failed) {
-    return (
-      <View style={[style as StyleProp<ViewStyle>, s.imageFallback]}>
-        <LinearGradient
-          colors={['#24252B', '#141519']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <Ionicons name="barbell-outline" size={iconSize} color="#6B7280" />
-      </View>
-    );
-  }
-
-  return (
-    <Image
-      source={source}
-      style={style}
-      resizeMode="cover"
-      onError={() => setFailed(true)}
-    />
-  );
 }
 
 export default function StudentHome() {
@@ -125,7 +87,7 @@ export default function StudentHome() {
   const notificationCount = unreadFromCoach + publicationNotifications.filter((item) => item.unread).length;
   const assigned = sortWorkoutsByDay(workoutsOf(st.id));
   const visibleAssigned = assigned.slice(0, 3);
-  const visibleWorkoutImages = getWorkoutPhotoBackgrounds(visibleAssigned);
+  const workoutImageById = getWorkoutPhotoBackgroundMap(workouts);
   const w = workoutForToday(st.id, workouts);
   const doneToday = mine.some((item) => item.date === todayKey());
   const streak = streakOf(st.id, sessions);
@@ -205,7 +167,10 @@ export default function StudentHome() {
 
         {w ? (
           <View style={s.heroCard}>
-            <MuscleImage focus={w.focus} title={w.title} style={StyleSheet.absoluteFill} iconSize={44} />
+            <RightAlignedCoverImage
+              source={workoutImageById.get(w.id) ?? getWorkoutPhotoBackground(w.focus, w.title)}
+              sourceAspectRatio={3}
+            />
             <LinearGradient
               colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
               start={{ x: 0, y: 0 }}
@@ -302,7 +267,7 @@ export default function StudentHome() {
               style={({ pressed }) => [s.workoutCard, pressed && s.pressed]}
             >
               <RightAlignedCoverImage
-                source={visibleWorkoutImages[index]}
+                source={workoutImageById.get(item.id) ?? getWorkoutPhotoBackground(item.focus, item.title)}
                 sourceAspectRatio={3}
               />
               <LinearGradient
@@ -414,7 +379,7 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3,
   },
   notificationBadgeLabel: { color: '#FFFFFF', fontFamily: F.bodyB, fontSize: 9, lineHeight: 11 },
-  greeting: { color: '#FFFFFF', fontFamily: F.dispX, fontSize: 32, lineHeight: 38, letterSpacing: -0.4 },
+  greeting: { color: '#FFFFFF', fontFamily: F.dispX, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
   greetingSub: { color: '#8E8E93', fontFamily: F.body, fontSize: 16, marginTop: 4 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#2A2B30', alignItems: 'center', justifyContent: 'center' },
   avatarImage: { width: 40, height: 40, borderRadius: 20 },
@@ -424,7 +389,7 @@ const s = StyleSheet.create({
     paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1,
   },
   streakText: { fontFamily: F.bodyB, fontSize: 14 },
-  heroCard: { height: 280, borderRadius: 20, overflow: 'hidden', marginTop: 24, backgroundColor: '#141519' },
+  heroCard: { height: 240, borderRadius: 20, overflow: 'hidden', marginTop: 24, backgroundColor: '#141519' },
   heroOverlay: { ...StyleSheet.absoluteFillObject },
   heroContent: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 20 },
   heroKicker: { color: '#E8112D', fontFamily: F.bodyB, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase' },
@@ -482,7 +447,6 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)',
   },
   workoutLetterText: { color: '#FFFFFF', fontFamily: F.bodyB, fontSize: 18, fontWeight: '700' },
-  imageFallback: { backgroundColor: '#1C1D22', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   workoutInfo: { flex: 1, minWidth: 0 },
   workoutName: { color: '#FFFFFF', fontFamily: F.bodyB, fontSize: 18 },
   workoutObjective: { color: '#E5E7EB', fontFamily: F.body, fontSize: 14, marginTop: 3 },

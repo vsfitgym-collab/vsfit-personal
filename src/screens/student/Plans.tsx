@@ -12,7 +12,7 @@ import {
   studentProfileId, visibleWorkouts, workoutLetter,
 } from '../../domain/programs';
 import { Program, Workout } from '../../domain/types';
-import { getWorkoutPhotoBackground, getWorkoutPhotoBackgrounds } from '../../domain/workoutImages';
+import { getWorkoutPhotoBackground, getWorkoutPhotoBackgroundMap } from '../../domain/workoutImages';
 import { Btn, Card, Empty, Screen } from '../../components/ui';
 import { LinearGradient } from '../../components/LinearGradient';
 import { RightAlignedCoverImage } from '../../components/RightAlignedCoverImage';
@@ -103,11 +103,7 @@ export default function Plans() {
     ...assigned.filter(({ status }) => status !== 'expirado').flatMap(({ items }) => items),
     ...others,
   ];
-  const displayedWorkoutImages = getWorkoutPhotoBackgrounds(displayedWorkouts);
-  const workoutImageById = new Map<string, ImageSourcePropType>();
-  displayedWorkouts.forEach((workout, index) => {
-    workoutImageById.set(workout.id, displayedWorkoutImages[index]);
-  });
+  const workoutImageById = getWorkoutPhotoBackgroundMap(workouts);
 
   const download = async (program: Program) => {
     if (downloadingId) return;
