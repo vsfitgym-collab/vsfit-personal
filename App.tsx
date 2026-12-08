@@ -45,6 +45,7 @@ export default function App() {
   const [user, setUser] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
   const [minSplashElapsed, setMinSplashElapsed] = React.useState(false);
+  const [splashComplete, setSplashComplete] = React.useState(false);
   const [passwordRecovery, setPasswordRecovery] = React.useState(false);
   const [recoveryReady, setRecoveryReady] = React.useState(false);
   const [recoveryError, setRecoveryError] = React.useState<string | null>(null);
@@ -69,8 +70,10 @@ export default function App() {
     } catch {}
   };
 
+  const handleSplashComplete = React.useCallback(() => setSplashComplete(true), []);
+
   React.useEffect(() => {
-    const timer = setTimeout(() => setMinSplashElapsed(true), 1600);
+    const timer = setTimeout(() => setMinSplashElapsed(true), 2800);
     return () => clearTimeout(timer);
   }, []);
 
@@ -214,8 +217,13 @@ export default function App() {
     };
   }, []);
 
-  if (!fontsReady || loading || !minSplashElapsed) {
-    return <SplashScreen />;
+  if (!fontsReady || loading || !splashComplete) {
+    return (
+      <SplashScreen
+        canExit={fontsReady && !loading && minSplashElapsed}
+        onAnimationComplete={handleSplashComplete}
+      />
+    );
   }
 
   if (!hasSupabase) {
