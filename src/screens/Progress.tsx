@@ -212,7 +212,16 @@ export default function Progress() {
         <>
           <Card style={{ marginTop: S.md, padding: 12 }}>
             <Row gap={11}>
-              <Avatar name={student.name} id={student.id} size={62} />
+              {student.avatarUrl ? (
+                <Image
+                  key={student.avatarUrl}
+                  source={{ uri: student.avatarUrl }}
+                  style={lhp.studentAvatar}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Avatar name={student.name} id={student.id} size={62} />
+              )}
               <View style={{ flex: 1 }}>
                 <Row gap={6}>
                   <Text style={[T.h3, { flexShrink: 1 }]} numberOfLines={1}>{student.name}</Text>
@@ -464,6 +473,14 @@ export default function Progress() {
 }
 
 const lhp = StyleSheet.create({
+  studentAvatar: {
+    width: 62,
+    height: 62,
+    borderRadius: 19,
+    backgroundColor: '#141519',
+    borderWidth: 1,
+    borderColor: '#2A2B30',
+  },
   historyButton: { marginTop: 7, alignSelf: 'flex-start' },
   historyLabel: { color: '#E8112D', fontFamily: F.bodyS, fontSize: 10.5 },
   historyLabelLocked: { color: '#E8112D' },
