@@ -203,6 +203,7 @@ export function PhotoUploadSheet({
                 value={dateText}
                 onChange={(text) => { setDateText(text); setDateError(''); }}
                 error={dateError || undefined}
+                selectionRequired
               />
             </View>
 

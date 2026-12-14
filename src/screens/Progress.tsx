@@ -552,7 +552,7 @@ export default function Progress() {
             title="Nenhuma foto registrada"
             body="As fotos são privadas e servem para comparar a transformação ao longo do acompanhamento."
             action={role !== 'student'
-              ? <Btn label="Adicionar primeira foto" icon="camera-outline" variant="orange" size="sm" onPress={() => setPhotoUploadOpen(true)} />
+              ? <Btn label="Adicionar primeira foto" icon="camera-outline" variant="orange" size="sm" onPress={() => setPhotoUploadOpen(true)} style={{ alignSelf: 'center' }} />
               : undefined}
           />
         </Card>

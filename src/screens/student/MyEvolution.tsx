@@ -227,7 +227,7 @@ export default function MyEvolution() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={st.headerName} numberOfLines={1}>{student.name}</Text>
               <Text style={st.headerMeta} numberOfLines={1}>
-                {student.goal || 'Sua evolução'} · desde {dateLabel(student.since)}
+                {student.goal || 'Sua evolução'} · desde {dateLabel(timeline[0]?.date ?? student.since)}
               </Text>
               <Text style={st.headerCoach} numberOfLines={1}>
                 com {coach?.brandName || coach?.name || 'seu personal'}

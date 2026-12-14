@@ -968,7 +968,7 @@ const ss = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#2A2B30',
     borderRadius: 12,
-    padding: 16,
+    padding: 12,
   },
   adherenceHeader: {
     flexDirection: 'row',
@@ -990,7 +990,7 @@ const ss = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     backgroundColor: '#2A2B30',
-    marginTop: 12,
+    marginTop: 8,
     overflow: 'hidden',
   },
   progressFill: {
@@ -1028,8 +1028,8 @@ const ss = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#2A2B30',
     borderRadius: 12,
-    padding: 16,
-    height: 150,
+    padding: 12,
+    height: 126,
   },
   chart: { flex: 1, minHeight: 0 },
   chartUnit: {

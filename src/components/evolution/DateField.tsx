@@ -4,10 +4,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { C, F, R, TOUCH_TARGET } from '../../theme';
 import { Field, Input } from '../ui';
 import DatePickerModal from '../DatePickerModal';
-import { fromISODate, parseBRDate, todayISO, toBRDate } from '../../domain/evolution';
+import { fromISODate, parseBRDate, todayISO, toBRDate, toISODate } from '../../domain/evolution';
 
 /**
- * Campo de data com calendário nativo e digitação no web.
+ * Campo de data com calendário nativo e digitação opcional no web.
  * O valor circula como texto `dd/mm/aaaa`, então vazio/inválido é detectável
  * na hora de salvar — o componente nunca inventa uma data.
  */
@@ -18,6 +18,7 @@ export function DateField({
   error,
   maximumDate,
   hint,
+  selectionRequired = false,
 }: {
   label?: string;
   value: string;
@@ -25,6 +26,7 @@ export function DateField({
   error?: string;
   maximumDate?: Date;
   hint?: string;
+  selectionRequired?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const iso = parseBRDate(value);
@@ -32,7 +34,33 @@ export function DateField({
 
   return (
     <Field label={label} error={error} hint={hint}>
-      {Platform.OS === 'web' ? (
+      {Platform.OS === 'web' && selectionRequired ? (
+        <View style={[st.dateButton, error ? { borderColor: C.danger } : undefined]}>
+          <Ionicons name="calendar-outline" size={16} color={C.orange} />
+          <input
+            type="date"
+            value={iso ?? ''}
+            max={toISODate(maximumDate ?? new Date())}
+            onChange={(event) => {
+              const selected = event.currentTarget.value;
+              onChange(selected ? toBRDate(selected) : '');
+            }}
+            aria-label={label}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              height: TOUCH_TARGET - 2,
+              color: C.tx,
+              colorScheme: 'dark',
+              backgroundColor: 'transparent',
+              border: 0,
+              outline: 'none',
+              fontFamily: F.body,
+              fontSize: 14,
+            }}
+          />
+        </View>
+      ) : Platform.OS === 'web' ? (
         <Input
           value={value}
           onChangeText={onChange}
@@ -56,7 +84,7 @@ export function DateField({
         visible={open}
         value={pickerValue}
         maximumDate={maximumDate ?? new Date()}
-        title="Data da avaliação"
+        title={label}
         onClose={() => setOpen(false)}
         onChange={(date) => onChange(date.toLocaleDateString('pt-BR'))}
       />

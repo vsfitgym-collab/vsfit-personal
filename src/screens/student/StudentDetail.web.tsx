@@ -109,14 +109,14 @@ function VolumeChart({ weeks, compact }: { weeks: WeekBucket[]; compact: boolean
   const barWidth = compact ? 30 : 44;
 
   return (
-    <View style={s.chart}>
+    <View style={[s.chart, compact && s.chartCompact]}>
       {weeks.map((week, index) => {
         const isCurrent = index === weeks.length - 1;
         const height = week.volume > 0 ? Math.max(5, (week.volume / max) * 100) : 2;
         return (
           <View key={week.label} style={s.chartCol}>
             <Text style={[s.chartValue, isCurrent && s.chartValueCurrent]}>{compactKg(week.volume)}</Text>
-            <View style={s.chartTrack}>
+            <View style={[s.chartTrack, compact && s.chartTrackCompact]}>
               <View
                 style={[
                   s.chartBar,
@@ -557,7 +557,7 @@ export default function StudentDetailWeb() {
                 </View>
 
                 <View style={[s.twoColumns, !isTablet && s.stack]}>
-                  <SectionCard style={isTablet ? s.colLeft : undefined}>
+                  <SectionCard style={isTablet ? s.colLeft : s.compactMobileCard}>
                     <View style={s.cardHeadRow}>
                       <View style={s.cardHeadCopy}>
                         <Text style={s.cardTitle}>Volume semanal</Text>
@@ -573,17 +573,17 @@ export default function StudentDetailWeb() {
                     <VolumeChart weeks={weeks} compact={!isDesktop} />
                   </SectionCard>
 
-                  <SectionCard style={isTablet ? s.colRight : undefined}>
+                  <SectionCard style={isTablet ? s.colRight : s.compactMobileCard}>
                     <Text style={s.cardTitle}>Constância faz a diferença.</Text>
-                    <Text style={s.bigGreen}>{adherenceLabel}</Text>
+                    <Text style={[s.bigGreen, !isTablet && s.bigGreenCompact]}>{adherenceLabel}</Text>
                     <Text style={s.cardSub}>Adesão aos treinos neste mês</Text>
 
-                    <View style={s.progressTrack}>
+                    <View style={[s.progressTrack, !isTablet && s.progressTrackCompact]}>
                       <View style={[s.progressFill, { width: `${adherence}%` }]} />
                     </View>
 
-                    <Text style={s.streakStrong}>{streakLabel(streak)}</Text>
-                    <Text style={s.lastWorkout}>{lastWorkoutText(latestSession?.ts ?? null)}</Text>
+                    <Text style={[s.streakStrong, !isTablet && s.streakStrongCompact]}>{streakLabel(streak)}</Text>
+                    <Text style={[s.lastWorkout, !isTablet && s.lastWorkoutCompact]}>{lastWorkoutText(latestSession?.ts ?? null)}</Text>
                   </SectionCard>
                 </View>
 
@@ -1078,6 +1078,7 @@ const s = StyleSheet.create({
   /* Colunas ----------------------------------------------------------------- */
   twoColumns: { flexDirection: 'row', alignItems: 'stretch', gap: 16, marginTop: 16 },
   stack: { flexDirection: 'column' },
+  compactMobileCard: { padding: 14 },
   colLeft: { flexGrow: 65, flexBasis: 0, minWidth: 0 },
   colRight: { flexGrow: 35, flexBasis: 0, minWidth: 0 },
 
@@ -1138,6 +1139,7 @@ const s = StyleSheet.create({
     gap: 12,
     marginTop: 26,
   },
+  chartCompact: { marginTop: 18 },
   chartCol: { flex: 1, alignItems: 'center', minWidth: 0 },
   chartValue: { color: WEB.dim, fontFamily: F.bodyM, fontSize: 11, marginBottom: 8 },
   chartValueCurrent: { color: WEB.text, fontFamily: F.bodyS },
@@ -1147,6 +1149,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
+  chartTrackCompact: { height: 104 },
   chartBar: { borderRadius: 6 },
   chartBarIdle: { backgroundColor: '#2B2F38' },
   chartBarCurrent: { backgroundColor: WEB.red },
@@ -1162,6 +1165,7 @@ const s = StyleSheet.create({
     letterSpacing: -1,
     marginTop: 14,
   },
+  bigGreenCompact: { fontSize: 32, marginTop: 6 },
   progressTrack: {
     height: 7,
     borderRadius: 4,
@@ -1169,6 +1173,7 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     marginTop: 16,
   },
+  progressTrackCompact: { marginTop: 9 },
   progressFill: { height: 7, borderRadius: 4, backgroundColor: WEB.green },
   streakStrong: {
     color: WEB.text,
@@ -1176,7 +1181,9 @@ const s = StyleSheet.create({
     fontSize: 13,
     marginTop: 18,
   },
+  streakStrongCompact: { marginTop: 10 },
   lastWorkout: { color: WEB.dim, fontFamily: F.body, fontSize: 12, marginTop: 4 },
+  lastWorkoutCompact: { fontSize: 11.5 },
 
   /* Treinos atribuídos ------------------------------------------------------ */
   workoutList: { marginTop: 8 },
