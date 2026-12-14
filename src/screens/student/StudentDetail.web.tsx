@@ -512,35 +512,47 @@ export default function StudentDetailWeb() {
             {/* ------------------------------ Visão geral ------------------------------ */}
             {tab === 'overview' && (
               <View style={s.tabContent}>
-                <View style={[s.metrics, isDesktop ? s.metricsRow : isTablet ? s.metricsWrap : s.metricsColumn]}>
+                <View style={[s.metrics, isDesktop ? s.metricsRow : isTablet ? s.metricsWrap : s.metricsSingleRow]}>
                   <MetricCard
                     label="Treinos realizados"
                     value={String(mine.length)}
-                    hint="sessões concluídas"
+                    hint={isTablet ? 'sessões concluídas' : undefined}
                     compact={!isDesktop}
-                    style={isDesktop ? s.metricWide : isTablet ? s.metricHalf : undefined}
+                    centered={!isTablet}
+                    dense={!isTablet}
+                    labelStyle={!isTablet ? s.metricLabelFixed : undefined}
+                    style={isDesktop ? s.metricWide : isTablet ? s.metricHalf : s.metricSingleRowCard}
                   />
                   <MetricCard
                     label="Volume total"
                     value={fmtTons(totalVolume)}
-                    hint="carga acumulada"
+                    hint={isTablet ? 'carga acumulada' : undefined}
                     compact={!isDesktop}
-                    style={isDesktop ? s.metricWide : isTablet ? s.metricHalf : undefined}
+                    centered={!isTablet}
+                    dense={!isTablet}
+                    labelStyle={!isTablet ? s.metricLabelFixed : undefined}
+                    style={isDesktop ? s.metricWide : isTablet ? s.metricHalf : s.metricSingleRowCard}
                   />
                   <MetricCard
                     label="RPE médio"
                     value={rpe}
-                    hint="esforço percebido"
+                    hint={isTablet ? 'esforço percebido' : undefined}
                     compact={!isDesktop}
-                    style={isDesktop ? s.metricWide : isTablet ? s.metricHalf : undefined}
+                    centered={!isTablet}
+                    dense={!isTablet}
+                    labelStyle={!isTablet ? s.metricLabelFixed : undefined}
+                    style={isDesktop ? s.metricWide : isTablet ? s.metricHalf : s.metricSingleRowCard}
                   />
                   <MetricCard
                     label="Adesão no mês"
                     value={adherenceLabel}
-                    hint="consistência do mês"
-                    tone="green"
+                    hint={isTablet ? 'consistência do mês' : undefined}
+                    tone={st.adherence != null ? 'green' : 'default'}
                     compact={!isDesktop}
-                    style={isDesktop ? s.metricWide : isTablet ? s.metricHalf : undefined}
+                    centered={!isTablet}
+                    dense={!isTablet}
+                    labelStyle={!isTablet ? s.metricLabelFixed : undefined}
+                    style={isDesktop ? s.metricWide : isTablet ? s.metricHalf : s.metricSingleRowCard}
                   />
                 </View>
 
@@ -1057,9 +1069,11 @@ const s = StyleSheet.create({
   metrics: { gap: 16 },
   metricsRow: { flexDirection: 'row', alignItems: 'stretch' },
   metricsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  metricsColumn: { flexDirection: 'column' },
+  metricsSingleRow: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6 },
   metricWide: { flex: 1, minWidth: 0 },
   metricHalf: { width: '47%', flexGrow: 1 },
+  metricSingleRowCard: { flexBasis: 0, flexGrow: 1, minWidth: 0 },
+  metricLabelFixed: { minHeight: 26 },
 
   /* Colunas ----------------------------------------------------------------- */
   twoColumns: { flexDirection: 'row', alignItems: 'stretch', gap: 16, marginTop: 16 },

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Image, Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { alpha, F } from '../theme';
@@ -31,7 +31,7 @@ const D = WEB;
 
 type Tone = 'default' | 'green' | 'red' | 'amber';
 
-export function MetricCard({ label, value, hint, tone = 'default', compact, dense, centered, style }: {
+export function MetricCard({ label, value, hint, tone = 'default', compact, dense, centered, style, labelStyle }: {
   label: string;
   value: string;
   hint?: string;
@@ -40,6 +40,7 @@ export function MetricCard({ label, value, hint, tone = 'default', compact, dens
   dense?: boolean;
   centered?: boolean;
   style?: StyleProp<ViewStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 }) {
   const { primary } = useBrandTheme();
   return (
@@ -58,6 +59,7 @@ export function MetricCard({ label, value, hint, tone = 'default', compact, dens
           dense && s.metricLabelDense,
           centered && s.metricLabelCentered,
           centered && dense && s.metricLabelCenteredDense,
+          labelStyle,
         ]}
         numberOfLines={centered ? 2 : undefined}
       >
