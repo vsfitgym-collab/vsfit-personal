@@ -1,5 +1,6 @@
 # A Vercel le apenas as regras da raiz; nada disso e usado no build web.
 android/
+*.apk
 ios/
 .expo/
 dist/

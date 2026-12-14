@@ -1,4 +1,4 @@
-import { AppData, BillingCycle, Message, Program, ProgressMeasurement, ProgressPhoto, Session, Settings, Student, Workout } from '../domain/types';
+import { AppData, BillingCycle, Message, Program, ProgressApprovalStatus, ProgressMeasurement, ProgressPhoto, Session, Settings, Student, Workout } from '../domain/types';
 
 export interface Repo {
   mode: 'supabase' | 'demo';
@@ -12,8 +12,11 @@ export interface Repo {
   saveWorkout(w: Workout): Promise<void>;
   removeWorkout(id: string): Promise<void>;
   addSession(s: Session): Promise<void>;
-  addProgressMeasurement(m: ProgressMeasurement): Promise<void>;
-  addProgressPhoto(photo: ProgressPhoto, localUri: string, mimeType: string): Promise<ProgressPhoto>;
+  /** Retorna `partial` quando o banco ainda não tem a migração completa. */
+  addProgressMeasurement(m: ProgressMeasurement): Promise<{ partial: boolean }>;
+  addProgressPhoto(photo: ProgressPhoto, localUri: string, mimeType: string): Promise<{ photo: ProgressPhoto; partial: boolean }>;
+  /** Aprova, recusa ou devolve para pendente uma foto de evolução (somente personal). */
+  setProgressPhotoApproval(photoId: string, status: ProgressApprovalStatus): Promise<void>;
   removeProgressPhoto(photo: ProgressPhoto): Promise<void>;
   /** Salva a foto de perfil e devolve a URL para re-renderizar o avatar. */
   saveAvatar(profileId: string | null, localUri: string, mimeType: string): Promise<string>;

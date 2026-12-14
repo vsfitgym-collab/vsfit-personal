@@ -9,12 +9,13 @@ interface DatePickerModalProps {
   onChange: (date: Date) => void;
   onClose: () => void;
   minimumDate?: Date;
+  maximumDate?: Date;
   title?: string;
 }
 
 /** Calendario nativo: dialog no Android e painel com roleta no iOS/Web. */
 export default function DatePickerModal({
-  visible, value, onChange, onClose, minimumDate, title = 'Selecione a data',
+  visible, value, onChange, onClose, minimumDate, maximumDate, title = 'Selecione a data',
 }: DatePickerModalProps) {
   const [draft, setDraft] = React.useState(value);
 
@@ -29,6 +30,7 @@ export default function DatePickerModal({
         display="default"
         value={value}
         minimumDate={minimumDate}
+        maximumDate={maximumDate}
         onChange={(_event: DateTimePickerEvent, date?: Date) => {
           onClose();
           if (date) onChange(date);
@@ -53,6 +55,7 @@ export default function DatePickerModal({
             display="spinner"
             value={draft}
             minimumDate={minimumDate}
+            maximumDate={maximumDate}
             themeVariant="dark"
             textColor="#FFFFFF"
             accentColor="#E8112D"

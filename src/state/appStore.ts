@@ -1,6 +1,6 @@
 ﻿import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
-import { AppData, BillingCycle, Coach, PendingMessageAttachment, Program, ProgressMeasurement, ProgressPhoto, Session, Settings, Student, SubscriptionCheckout, Workout, WORKOUT_DAYS } from '../domain/types';
+import { AppData, BillingCycle, Coach, PendingMessageAttachment, Program, ProgressApprovalStatus, ProgressMeasurement, ProgressPhoto, ProgressPhotoMeta, Session, Settings, Student, SubscriptionCheckout, Workout, WORKOUT_DAYS } from '../domain/types';
 import { hasSupabase } from '../data/client';
 import { localRepo } from '../data/local';
 import { remoteRepo } from '../data/remote';
@@ -82,9 +82,10 @@ interface AppState extends AppData {
   markMessagesDelivered: (studentId: string) => Promise<void>;
   markMessagesRead: (studentId: string) => Promise<void>;
   markMyMessagesDelivered: () => Promise<void>;
-  addProgressMeasurement: (measurement: Omit<ProgressMeasurement, 'id'>) => Promise<void>;
-  addProgressPhoto: (studentId: string, localUri: string, mimeType: string) => Promise<void>;
+  addProgressMeasurement: (measurement: Omit<ProgressMeasurement, 'id'>) => Promise<{ record: ProgressMeasurement; partial: boolean }>;
+  addProgressPhoto: (studentId: string, localUri: string, mimeType: string, meta?: ProgressPhotoMeta) => Promise<{ photo: ProgressPhoto; partial: boolean }>;
   removeProgressPhoto: (photo: ProgressPhoto) => Promise<void>;
+  setProgressPhotoApproval: (photoId: string, status: ProgressApprovalStatus) => Promise<void>;
   setStudentAvatar: (studentId: string, localUri: string) => Promise<void>;
 }
 
@@ -366,26 +367,40 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   async addProgressMeasurement(measurement) {
-    const record = { ...measurement, id: generateUUID() };
-    await repo.addProgressMeasurement(record);
+    const record: ProgressMeasurement = { ...measurement, id: generateUUID() };
+    const result = await repo.addProgressMeasurement(record);
     set({ progressMeasurements: [record, ...get().progressMeasurements] });
+    return { record, partial: result.partial };
   },
 
-  async addProgressPhoto(studentId, localUri, mimeType) {
+  async addProgressPhoto(studentId, localUri, mimeType, meta) {
     const photo: ProgressPhoto = {
       id: generateUUID(),
       studentId,
-      measuredOn: todayKey(),
+      measuredOn: meta?.measuredOn ?? todayKey(),
       storagePath: '',
       imageUrl: '',
+      pose: meta?.pose ?? 'free',
+      notes: meta?.notes ?? null,
+      assessmentId: meta?.assessmentId ?? null,
+      approvalStatus: 'approved',
     };
     const saved = await repo.addProgressPhoto(photo, localUri, mimeType);
-    set({ progressPhotos: [saved, ...get().progressPhotos] });
+    set({ progressPhotos: [saved.photo, ...get().progressPhotos] });
+    return saved;
   },
 
   async removeProgressPhoto(photo) {
     await repo.removeProgressPhoto(photo);
     set({ progressPhotos: get().progressPhotos.filter((item) => item.id !== photo.id) });
+  },
+
+  async setProgressPhotoApproval(photoId, status) {
+    await repo.setProgressPhotoApproval(photoId, status);
+    set({
+      progressPhotos: get().progressPhotos.map((item) =>
+        item.id === photoId ? { ...item, approvalStatus: status } : item),
+    });
   },
 
   async setStudentAvatar(studentId, localUri) {

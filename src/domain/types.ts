@@ -141,7 +141,26 @@ export interface ProgressMeasurement {
   waistCm: number | null;
   hipCm: number | null;
   targetWeightKg: number | null;
+  /** Campos da avaliação física completa (migração 20261214000000). */
+  heightCm?: number | null;
+  bodyFatPct?: number | null;
+  abdomenCm?: number | null;
+  chestCm?: number | null;
+  armRightCm?: number | null;
+  armLeftCm?: number | null;
+  forearmRightCm?: number | null;
+  forearmLeftCm?: number | null;
+  thighRightCm?: number | null;
+  thighLeftCm?: number | null;
+  calfRightCm?: number | null;
+  calfLeftCm?: number | null;
+  notes?: string | null;
+  recommendations?: string | null;
 }
+
+/** Enquadramento da foto de evolução: frente, lateral, costas ou livre. */
+export type ProgressPhotoPose = 'front' | 'side' | 'back' | 'free';
+export type ProgressApprovalStatus = 'approved' | 'pending' | 'rejected';
 
 export interface ProgressPhoto {
   id: string;
@@ -149,6 +168,18 @@ export interface ProgressPhoto {
   measuredOn: string;
   storagePath: string;
   imageUrl: string;
+  pose?: ProgressPhotoPose;
+  notes?: string | null;
+  assessmentId?: string | null;
+  approvalStatus?: ProgressApprovalStatus;
+}
+
+/** Metadados opcionais ao adicionar uma foto de evolução. */
+export interface ProgressPhotoMeta {
+  measuredOn?: string;
+  pose?: ProgressPhotoPose;
+  notes?: string | null;
+  assessmentId?: string | null;
 }
 
 export interface Message {

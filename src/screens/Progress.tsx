@@ -1,61 +1,73 @@
 import React from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
-import * as ImageManipulator from 'expo-image-manipulator';
 import { useRoute } from '@react-navigation/native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
-import { Avatar, Btn, Card, Empty, Field, Input, Kicker, Meter, Row, Screen, Select } from '../components/ui';
-import { daysAgo, fmtVol, todayKey, weekday } from '../domain/library';
-import { ProgressMeasurement, ProgressPhoto } from '../domain/types';
+import { Avatar, Btn, Card, Empty, Kicker, Row, Screen, Select } from '../components/ui';
 import { useApp } from '../state/appStore';
-import { C, F, S, T, alpha } from '../theme';
+import { C, F, S, T, R, alpha } from '../theme';
+import { useIsDesktop } from '../hooks/useIsDesktop';
 import { openModal, toast } from '../state/uiStore';
+import { daysAgo, fmtVol, weekday } from '../domain/library';
+import { ProgressMeasurement, ProgressPhoto } from '../domain/types';
+import {
+  MetricKey, METRICS, buildAchievements, buildTimeline, dateFull, dateLabel,
+  defaultPhotoPair, formatMetric, formatNumber, formatSigned, measurementsFor,
+  metricByKey, motivationFor, photosAscending, photosFor, poseMeta, seriesFor,
+  summaryFor, approvalLabel, daysBetween,
+} from '../domain/evolution';
+import { TrendLine } from '../components/evolution/TrendLine';
+import { TransformComparator } from '../components/evolution/TransformComparator';
+import { PhotoViewerModal } from '../components/evolution/PhotoViewerModal';
+import { AssessmentSheet, AssessmentValues } from '../components/evolution/AssessmentSheet';
+import { PhotoUploadSheet, PhotoUploadValues } from '../components/evolution/PhotoUploadSheet';
+import {
+  AchievementList, AssessmentHistory, GoalProgressCard, MetricSummaryGrid,
+  MotivationCard, TimelineList,
+} from '../components/evolution/EvolutionParts';
 
-type Tab = 'measures' | 'photos' | 'performance';
-type MeasureMetric = 'weightKg' | 'waistCm' | 'hipCm';
+type Tab = 'overview' | 'assessments' | 'photos' | 'compare' | 'performance';
 type PerformanceMetric = 'load' | 'volume';
 
-const measureMetrics: { value: MeasureMetric; label: string; short: string; unit: string }[] = [
-  { value: 'weightKg', label: 'Peso', short: 'Peso', unit: 'kg' },
-  { value: 'waistCm', label: 'Cintura', short: 'Cintura', unit: 'cm' },
-  { value: 'hipCm', label: 'Quadril', short: 'Quadril', unit: 'cm' },
+const TAB_DEFS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'overview', label: 'Resumo', icon: 'pulse-outline' },
+  { key: 'assessments', label: 'Avaliações', icon: 'clipboard-outline' },
+  { key: 'photos', label: 'Fotos', icon: 'images-outline' },
+  { key: 'compare', label: 'Comparar', icon: 'git-compare-outline' },
+  { key: 'performance', label: 'Performance', icon: 'stats-chart-outline' },
 ];
 
-const dateLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR');
-const numberLabel = (value: number | null | undefined, decimals = 1) =>
-  value == null ? '—' : value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: decimals });
-const parseNumber = (text: string) => {
-  const value = Number(text.trim().replace(',', '.'));
-  return text.trim() && Number.isFinite(value) && value > 0 ? value : null;
-};
-
 export default function Progress() {
+  const route = useRoute<any>();
+  const isDesktop = useIsDesktop();
+  const { width: screenWidth } = useWindowDimensions();
+
   const {
     role, students, sessions, progressMeasurements, progressPhotos, activeStudentId,
-    addProgressMeasurement, addProgressPhoto, removeProgressPhoto,
+    addProgressMeasurement, addProgressPhoto, removeProgressPhoto, setProgressPhotoApproval,
   } = useApp();
-  const route = useRoute<any>();
+  const subscriptionTier = useApp((s) => s.coach.subscriptionTier);
+  const canSeeLoadHistory = subscriptionTier === 'pro' || subscriptionTier === 'premium';
+
   const [selectedId, setSelectedId] = React.useState(
     route.params?.studentId ?? activeStudentId ?? students[0]?.id ?? '',
   );
-  const [tab, setTab] = React.useState<Tab>('measures');
-  const [measureMetric, setMeasureMetric] = React.useState<MeasureMetric>('weightKg');
+  const [tab, setTab] = React.useState<Tab>('overview');
+  const [chartMetric, setChartMetric] = React.useState<MetricKey>('weightKg');
   const [performanceMetric, setPerformanceMetric] = React.useState<PerformanceMetric>('load');
   const [exerciseId, setExerciseId] = React.useState('');
-  const [formOpen, setFormOpen] = React.useState(false);
   const [showHistory, setShowHistory] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);
-  const [photoSaving, setPhotoSaving] = React.useState(false);
-  const [photoDeleting, setPhotoDeleting] = React.useState(false);
-  const [selectedPhoto, setSelectedPhoto] = React.useState<ProgressPhoto | null>(null);
-  const [weightInput, setWeightInput] = React.useState('');
-  const [waistInput, setWaistInput] = React.useState('');
-  const [hipInput, setHipInput] = React.useState('');
-  const [targetInput, setTargetInput] = React.useState('');
-  const subscriptionTier = useApp((s) => s.coach.subscriptionTier);
-  const canSeeLoadHistory = subscriptionTier === 'pro' || subscriptionTier === 'premium';
-  const { width: screenWidth } = useWindowDimensions();
+
+  const [assessmentOpen, setAssessmentOpen] = React.useState(false);
+  const [savingAssessment, setSavingAssessment] = React.useState(false);
+  const [photoUploadOpen, setPhotoUploadOpen] = React.useState(false);
+  const [savingPhoto, setSavingPhoto] = React.useState(false);
+  const [viewerPhoto, setViewerPhoto] = React.useState<ProgressPhoto | null>(null);
+  const [photoBusy, setPhotoBusy] = React.useState(false);
+
+  const [compareStartId, setCompareStartId] = React.useState('');
+  const [compareEndId, setCompareEndId] = React.useState('');
 
   React.useEffect(() => {
     if (role === 'coach' && !students.some((student) => student.id === selectedId)) {
@@ -63,22 +75,81 @@ export default function Progress() {
     }
   }, [role, selectedId, students]);
 
-  const studentId = role === 'student' ? activeStudentId : selectedId;
+  const studentId = role === 'student' ? (activeStudentId ?? '') : selectedId;
   const student = students.find((item) => item.id === studentId);
-  const measurements = progressMeasurements
-    .filter((entry) => entry.studentId === studentId)
-    .sort((a, b) => a.measuredOn.localeCompare(b.measuredOn));
-  const studentPhotos = progressPhotos
-    .filter((photo) => photo.studentId === studentId)
-    .sort((a, b) => b.measuredOn.localeCompare(a.measuredOn));
-  const currentMeasure = measurements[measurements.length - 1];
-  const previousMeasure = measurements.length > 1 ? measurements[measurements.length - 2] : undefined;
-  const mine = sessions
-    .filter((session) => session.studentId === studentId)
-    .sort((a, b) => a.ts - b.ts);
-  const exerciseOptions = Array.from(new Map(
+
+  const measurements = React.useMemo(
+    () => measurementsFor(progressMeasurements, studentId),
+    [progressMeasurements, studentId],
+  );
+  const allPhotos = React.useMemo(
+    () => photosFor(progressPhotos, studentId),
+    [progressPhotos, studentId],
+  );
+  const photos = React.useMemo(
+    () => (role === 'student'
+      // O aluno só enxerga o registro oficial aprovado pelo personal.
+      ? allPhotos.filter((photo) => photo.approvalStatus == null || photo.approvalStatus === 'approved')
+      : allPhotos),
+    [allPhotos, role],
+  );
+  const pendingPhotos = photos.filter((photo) => photo.approvalStatus === 'pending');
+  const rejectedPhotos = photos.filter((photo) => photo.approvalStatus === 'rejected');
+  const officialPhotos = React.useMemo(
+    () => photos.filter((photo) => photo.approvalStatus == null || photo.approvalStatus === 'approved'),
+    [photos],
+  );
+
+  const latest = measurements[measurements.length - 1];
+  const previous = measurements.length > 1 ? measurements[measurements.length - 2] : undefined;
+
+  const availableMetrics = React.useMemo(
+    () => METRICS.filter((metric) => measurements.some((entry) => entry[metric.key] != null)),
+    [measurements],
+  );
+  React.useEffect(() => {
+    if (!availableMetrics.some((metric) => metric.key === chartMetric)) {
+      setChartMetric(availableMetrics[0]?.key ?? 'weightKg');
+    }
+  }, [availableMetrics, chartMetric]);
+
+  const chartMetricDef = availableMetrics.find((metric) => metric.key === chartMetric) ?? availableMetrics[0];
+  const chartPoints = React.useMemo(
+    () => (chartMetricDef ? seriesFor(measurements, chartMetricDef.key).map((point) => ({
+      value: point.value,
+      label: dateLabel(point.date),
+    })) : []),
+    [measurements, chartMetricDef],
+  );
+
+  const timeline = React.useMemo(
+    () => buildTimeline(measurements, officialPhotos),
+    [measurements, officialPhotos],
+  );
+  const achievements = React.useMemo(
+    () => buildAchievements(measurements, officialPhotos, sessions.filter((session) => session.studentId === studentId)),
+    [measurements, officialPhotos, sessions, studentId],
+  );
+  const motivation = React.useMemo(
+    () => motivationFor(measurements, officialPhotos, sessions.filter((session) => session.studentId === studentId)),
+    [measurements, officialPhotos, sessions, studentId],
+  );
+
+  const comparePair = React.useMemo(
+    () => defaultPairWithSelection(officialPhotos, compareStartId, compareEndId),
+    [officialPhotos, compareStartId, compareEndId],
+  );
+
+  const mine = React.useMemo(
+    () => sessions
+      .filter((session) => session.studentId === studentId)
+      .slice()
+      .sort((a, b) => a.ts - b.ts),
+    [sessions, studentId],
+  );
+  const exerciseOptions = React.useMemo(() => Array.from(new Map(
     mine.flatMap((session) => session.logs.map((log) => [log.exId, log.exName] as const)),
-  )).map(([id, name]) => ({ value: id, label: name }));
+  )).map(([id, name]) => ({ value: id, label: name })), [mine]);
 
   React.useEffect(() => {
     if (exerciseId && !exerciseOptions.some((option) => option.value === exerciseId)) setExerciseId('');
@@ -107,90 +178,560 @@ export default function Progress() {
   });
   const maxWeek = Math.max(1, ...week.map((entry) => entry.count));
 
-  const saveMeasurement = async () => {
-    const measurement = {
-      weightKg: parseNumber(weightInput),
-      waistCm: parseNumber(waistInput),
-      hipCm: parseNumber(hipInput),
-      targetWeightKg: parseNumber(targetInput) ?? currentMeasure?.targetWeightKg ?? null,
-    };
+  const chartWidth = Math.max(
+    220,
+    Math.min(
+      isDesktop ? screenWidth - 760 : screenWidth - 64,
+      760,
+    ),
+  );
+
+  const saveAssessment = async (values: AssessmentValues) => {
     if (!studentId) {
       toast('Selecione um aluno antes de salvar.', 'err');
       return;
     }
-    if (measurement.weightKg == null && measurement.waistCm == null && measurement.hipCm == null) {
-      toast('Informe pelo menos uma medida corporal.', 'err');
-      return;
-    }
-    setSaving(true);
+    setSavingAssessment(true);
     try {
-      await addProgressMeasurement({ studentId, measuredOn: todayKey(), ...measurement });
-      setWeightInput('');
-      setWaistInput('');
-      setHipInput('');
-      setTargetInput('');
-      setFormOpen(false);
-      toast('Avaliação corporal registrada.', 'ok');
+      const result = await addProgressMeasurement({ studentId, ...values });
+      setAssessmentOpen(false);
+      setTab('assessments');
+      toast(
+        result.partial
+          ? 'Avaliação salva com os campos compatíveis. Aplique a migração de evolução para registrar altura, gordura e circunferências.'
+          : 'Avaliação física registrada no histórico.',
+        result.partial ? 'warn' : 'ok',
+      );
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Não foi possível registrar a avaliação.', 'err');
     } finally {
-      setSaving(false);
+      setSavingAssessment(false);
     }
   };
 
-  const choosePhoto = async () => {
-    if (!studentId || photoSaving) return;
+  const uploadPhoto = async (values: PhotoUploadValues) => {
+    if (!studentId) {
+      toast('Selecione um aluno antes de enviar a foto.', 'err');
+      return;
+    }
+    setSavingPhoto(true);
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        toast('Autorize o acesso às fotos para escolher uma imagem de evolução.', 'err');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: false,
-        quality: 0.75,
-        exif: false,
+      const result = await addProgressPhoto(studentId, values.localUri, values.mimeType, {
+        measuredOn: values.measuredOn,
+        pose: values.pose,
+        notes: values.notes,
       });
-      if (result.canceled || !result.assets[0]) return;
-
-      const asset = result.assets[0];
-      if (asset.fileSize != null && asset.fileSize > 30 * 1024 * 1024) {
-        toast('A imagem original deve ter no máximo 30 MB.', 'err');
-        return;
-      }
-      setPhotoSaving(true);
-      const optimized = await ImageManipulator.manipulateAsync(
-        asset.uri,
-        asset.width > 1600 ? [{ resize: { width: 1600 } }] : [],
-        { compress: 0.78, format: ImageManipulator.SaveFormat.JPEG },
+      setPhotoUploadOpen(false);
+      setTab('photos');
+      toast(
+        result.partial
+          ? 'Foto salva, mas pose e observações precisam da migração de evolução. Nenhuma imagem foi perdida.'
+          : 'Foto de evolução adicionada ao histórico.',
+        result.partial ? 'warn' : 'ok',
       );
-      await addProgressPhoto(studentId, optimized.uri, 'image/jpeg');
-      toast('Foto de evolução adicionada.', 'ok');
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'Não foi possível adicionar a foto.', 'err');
+      toast(error instanceof Error ? error.message : 'Não foi possível salvar a foto.', 'err');
     } finally {
-      setPhotoSaving(false);
+      setSavingPhoto(false);
     }
   };
 
-  const deleteSelectedPhoto = async () => {
-    if (!selectedPhoto || photoDeleting) return;
-    setPhotoDeleting(true);
+  const deletePhoto = async (photo: ProgressPhoto) => {
+    setPhotoBusy(true);
     try {
-      await removeProgressPhoto(selectedPhoto);
-      setSelectedPhoto(null);
-      toast('Foto removida.', 'ok');
+      await removeProgressPhoto(photo);
+      setViewerPhoto(null);
+      toast('Foto removida do histórico.', 'ok');
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Não foi possível remover a foto.', 'err');
     } finally {
-      setPhotoDeleting(false);
+      setPhotoBusy(false);
     }
   };
 
+  const askDeletePhoto = (photo: ProgressPhoto) => {
+    openModal({
+      type: 'confirm',
+      title: 'Excluir esta foto?',
+      body: 'A imagem é removida do histórico e do armazenamento privado. Essa ação não pode ser desfeita.',
+      confirmLabel: 'Excluir foto',
+      danger: true,
+      onConfirm: () => { void deletePhoto(photo); },
+    });
+  };
+
+  const changeApproval = async (photo: ProgressPhoto, status: 'approved' | 'pending' | 'rejected') => {
+    setPhotoBusy(true);
+    try {
+      await setProgressPhotoApproval(photo.id, status);
+      setViewerPhoto((current) => current && current.id === photo.id ? { ...current, approvalStatus: status } : current);
+      toast(status === 'approved' ? 'Foto aprovada e visível para o aluno.' : 'Foto recusada: continua no histórico do personal.', 'ok');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Não foi possível atualizar a aprovação.', 'err');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const selectTab = (next: Tab) => {
+    if (next === 'performance' && !canSeeLoadHistory) {
+      openModal({ type: 'loadHistoryPaywall' });
+      return;
+    }
+    setTab(next);
+  };
+
+  const renderProfileCard = () => {
+    if (!student) return null;
+    const weight = summaryFor(measurements, metricByKey('weightKg'));
+    const fat = summaryFor(measurements, metricByKey('bodyFatPct'));
+    const waist = summaryFor(measurements, metricByKey('waistCm'));
+    return (
+      <Card style={{ marginTop: S.md, padding: 13 }}>
+        <Row gap={11}>
+          {student.avatarUrl ? (
+            <Image key={student.avatarUrl} source={{ uri: student.avatarUrl }} style={st.avatar} resizeMode="cover" />
+          ) : (
+            <Avatar name={student.name} id={student.id} size={58} />
+          )}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Row gap={6}>
+              <Text style={[T.h3, { flexShrink: 1 }]} numberOfLines={1}>{student.name}</Text>
+              <View style={[st.statusDot, { backgroundColor: student.status === 'ativo' ? C.green : C.dim }]} />
+            </Row>
+            <Text style={[T.tiny, { marginTop: 2 }]} numberOfLines={1}>
+              {student.goal || 'Objetivo não informado'} · aluno desde {dateLabel(student.since)}
+            </Text>
+            <Row gap={12} style={{ marginTop: 10, flexWrap: 'wrap' }}>
+              <MiniStat label="Peso" value={weight ? formatMetric(weight.current, 'kg') : '—'} />
+              <MiniStat label="Gordura" value={fat ? formatMetric(fat.current, '%') : '—'} />
+              <MiniStat label="Cintura" value={waist ? formatMetric(waist.current, 'cm') : '—'} />
+            </Row>
+          </View>
+        </Row>
+
+        {role !== 'student' && (
+          <Row gap={8} style={{ marginTop: 13, flexWrap: 'wrap' }}>
+            <Btn
+              label="Nova avaliação"
+              icon="add"
+              variant="orange"
+              size="sm"
+              onPress={() => setAssessmentOpen(true)}
+              style={{ flexGrow: 1 }}
+            />
+            <Btn
+              label="Adicionar foto"
+              icon="camera-outline"
+              variant="secondary"
+              size="sm"
+              onPress={() => setPhotoUploadOpen(true)}
+              style={{ flexGrow: 1 }}
+            />
+          </Row>
+        )}
+      </Card>
+    );
+  };
+
+  const renderTabs = () => (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={[st.tabRow, { minWidth: '100%' }]}
+      style={{ marginTop: S.md }}
+    >
+      {TAB_DEFS.map((item) => {
+        const locked = item.key === 'performance' && !canSeeLoadHistory;
+        const selected = tab === item.key;
+        return (
+          <Pressable
+            key={item.key}
+            onPress={() => selectTab(item.key)}
+            accessibilityRole="button"
+            accessibilityLabel={locked ? `${item.label}, exclusivo do Pro` : item.label}
+            accessibilityState={{ selected }}
+            style={[st.tab, selected && st.tabActive]}
+          >
+            <Ionicons
+              name={locked ? 'lock-closed' : item.icon}
+              size={14}
+              color={selected ? '#FFFFFF' : locked ? C.brand : C.mut}
+            />
+            <Text style={[st.tabLabel, selected && { color: '#FFFFFF' }]} numberOfLines={1}>{item.label}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+
+  const overview = () => (
+    <>
+      <MotivationCard title={motivation.title} body={motivation.body} />
+
+      {availableMetrics.length ? (
+        <>
+          <SectionTitle icon="analytics-outline" title="Resumo corporal" />
+          <MetricChips
+            options={availableMetrics.map((metric) => ({ value: metric.key, label: metric.label, short: metric.short, unit: metric.unit }))}
+            value={chartMetric}
+            onChange={setChartMetric}
+          />
+          <Card style={{ marginTop: 9, padding: 12 }}>
+            <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={{ fontFamily: F.bodyS, fontSize: 11.5, color: C.tx }}>
+                {chartMetricDef?.label ?? 'Evolução'}
+              </Text>
+              <Text style={st.chartHint}>histórico de avaliações</Text>
+            </Row>
+            <TrendLine points={chartPoints} unit={chartMetricDef?.unit ?? ''} width={chartWidth} />
+          </Card>
+          <MetricSummaryGrid measurements={measurements} />
+          <GoalProgressCard measurements={measurements} />
+          <Row gap={8} style={{ marginTop: S.md, flexWrap: 'wrap' }}>
+            {role !== 'student' && (
+              <Btn label="Nova avaliação" icon="add" size="sm" variant="secondary" onPress={() => setAssessmentOpen(true)} />
+            )}
+            {officialPhotos.length >= 2 && (
+              <Btn label="Comparar transformação" icon="git-compare-outline" size="sm" variant="quiet" onPress={() => setTab('compare')} />
+            )}
+          </Row>
+        </>
+      ) : (
+        <Card style={{ marginTop: S.md }}>
+          <Empty
+            icon="body-outline"
+            title="A evolução começa com o primeiro registro"
+            body="Registre a primeira avaliação física para acompanhar peso, gordura, circunferências e a transformação visual."
+            action={role !== 'student'
+              ? <Btn label="Registrar avaliação" icon="add" variant="orange" size="sm" onPress={() => setAssessmentOpen(true)} />
+              : undefined}
+          />
+        </Card>
+      )}
+
+      <SectionTitle icon="time-outline" title="Linha do tempo" />
+      {timeline.length ? (
+        <Card style={{ marginTop: 0, paddingHorizontal: 13, paddingVertical: 4 }}>
+          <TimelineList
+            entries={timeline}
+            onOpenPhoto={setViewerPhoto}
+            onOpenAssessment={() => setTab('assessments')}
+          />
+        </Card>
+      ) : (
+        <Card><Empty icon="time-outline" title="Nenhum registro ainda" body="Avaliações e fotos aprovadas aparecem aqui em ordem cronológica." /></Card>
+      )}
+
+      <SectionTitle icon="trophy-outline" title="Conquistas" />
+      {achievements.length
+        ? <AchievementList achievements={achievements} />
+        : <Card><Empty icon="trophy-outline" title="Conquistas a caminho" body="Elas nascem dos registros reais de treino e evolução." /></Card>}
+    </>
+  );
+
+  const assessments = () => (
+    <>
+      <Row style={{ justifyContent: 'space-between', marginTop: S.lg, marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
+        <Row gap={7}>
+          <Ionicons name="clipboard-outline" size={17} color={C.orange} />
+          <Text style={[T.h3, { fontSize: 13.5 }]}>Histórico de avaliações</Text>
+        </Row>
+        {role !== 'student' && (
+          <Btn label="Nova avaliação" icon="add" size="sm" variant="orange" onPress={() => setAssessmentOpen(true)} />
+        )}
+      </Row>
+
+      {latest && (
+        <Text style={[st.helper, { marginTop: 2 }]}>
+          {measurements.length} {measurements.length === 1 ? 'registro' : 'registros'} · mais recente em {dateLabel(latest.measuredOn)}
+          {' '}· registros antigos nunca são sobrescritos.
+        </Text>
+      )}
+
+      {measurements.length ? (
+        <>
+          <MetricSummaryGrid measurements={measurements} />
+          <AssessmentHistory measurements={measurements} />
+        </>
+      ) : (
+        <Card style={{ marginTop: S.md }}>
+          <Empty
+            icon="clipboard-outline"
+            title="Nenhuma avaliação registrada"
+            body="A primeira avaliação cria a base de comparação para peso, composição e circunferências."
+            action={role !== 'student'
+              ? <Btn label="Registrar primeira avaliação" icon="add" variant="orange" size="sm" onPress={() => setAssessmentOpen(true)} />
+              : undefined}
+          />
+        </Card>
+      )}
+    </>
+  );
+
+  const photoGridColumns = screenWidth >= 1100 ? 4 : screenWidth >= 720 ? 3 : 2;
+  const photoGridBasis = `${100 / photoGridColumns - 2}%` as `${number}%`;
+
+  const photosTab = () => (
+    <>
+      <Row style={{ justifyContent: 'space-between', marginTop: S.lg, marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
+        <Row gap={7}>
+          <Ionicons name="images-outline" size={17} color={C.orange} />
+          <Text style={[T.h3, { fontSize: 13.5 }]}>Fotos de evolução</Text>
+        </Row>
+        {role !== 'student' && (
+          <Btn label="Adicionar foto" icon="camera-outline" size="sm" variant="orange" onPress={() => setPhotoUploadOpen(true)} />
+        )}
+      </Row>
+
+      {pendingPhotos.length > 0 && (
+        <View style={st.pendingBanner}>
+          <Ionicons name="time-outline" size={15} color={C.amber} />
+          <Text style={st.pendingText}>
+            {pendingPhotos.length} {pendingPhotos.length === 1 ? 'foto aguarda' : 'fotos aguardam'} aprovação.
+            Só as aprovadas aparecem para o aluno como registro oficial.
+          </Text>
+        </View>
+      )}
+
+      {rejectedPhotos.length > 0 && (
+        <View style={[st.pendingBanner, { borderColor: alpha(C.danger, 0.3), backgroundColor: alpha(C.danger, 0.08) }]}>
+          <Ionicons name="close-circle-outline" size={15} color={C.danger} />
+          <Text style={[st.pendingText, { color: C.danger }]}>
+            {rejectedPhotos.length} {rejectedPhotos.length === 1 ? 'foto recusada' : 'fotos recusadas'}.
+            Elas permanecem privadas no seu histórico e podem ser aprovadas novamente.
+          </Text>
+        </View>
+      )}
+
+      {photos.length ? (
+        <View style={[st.photoGrid, { marginTop: S.md }]}>
+          {photos.map((photo) => {
+            const meta = poseMeta(photo.pose);
+            const pending = photo.approvalStatus === 'pending';
+            const rejected = photo.approvalStatus === 'rejected';
+            return (
+              <Pressable
+                key={photo.id}
+                onPress={() => setViewerPhoto(photo)}
+                accessibilityRole="button"
+                accessibilityLabel={`Abrir foto de ${dateFull(photo.measuredOn)}, ${meta.label}`}
+                style={({ pressed }) => ({ flexBasis: photoGridBasis, flexGrow: 1, minWidth: 130, opacity: pressed ? 0.85 : 1 })}
+              >
+                <View style={st.photoFrame}>
+                  <Image source={{ uri: photo.imageUrl }} resizeMode="cover" style={st.photoImage} />
+                  <View style={st.photoPose}>
+                    <Ionicons name={meta.icon} size={11} color={C.tx} />
+                    <Text style={st.photoPoseText}>{meta.label}</Text>
+                  </View>
+                  {pending && (
+                    <View style={[st.photoStatus, { backgroundColor: alpha(C.amber, 0.9) }]}>
+                      <Ionicons name="time-outline" size={11} color={C.bg} />
+                      <Text style={[st.photoStatusText, { color: C.bg }]}>PENDENTE</Text>
+                    </View>
+                  )}
+                  {rejected && (
+                    <View style={[st.photoStatus, { backgroundColor: alpha(C.danger, 0.9) }]}>
+                      <Ionicons name="close-outline" size={11} color={C.bg} />
+                      <Text style={[st.photoStatusText, { color: C.bg }]}>RECUSADA</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={st.photoDate} numberOfLines={1}>{dateLabel(photo.measuredOn)}</Text>
+                <Text style={st.photoMeta} numberOfLines={1}>
+                  {pending ? 'Aguardando aprovação' : approvalLabel(photo)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : (
+        <Card style={{ marginTop: S.md }}>
+          <Empty
+            icon="camera-outline"
+            title="Nenhuma foto registrada"
+            body="As fotos são privadas e servem para comparar a transformação ao longo do acompanhamento."
+            action={role !== 'student'
+              ? <Btn label="Adicionar primeira foto" icon="camera-outline" variant="orange" size="sm" onPress={() => setPhotoUploadOpen(true)} />
+              : undefined}
+          />
+        </Card>
+      )}
+    </>
+  );
+
+  const compare = () => {
+    if (officialPhotos.length < 2) {
+      return (
+        <Card style={{ marginTop: S.lg }}>
+          <Empty
+            icon="git-compare-outline"
+            title="Compare a transformação"
+            body="Adicione pelo menos duas fotos aprovadas para comparar o antes e o depois com o divisor arrastável."
+            action={role !== 'student'
+              ? <Btn label="Adicionar foto" icon="camera-outline" variant="orange" size="sm" onPress={() => setPhotoUploadOpen(true)} />
+              : undefined}
+          />
+        </Card>
+      );
+    }
+
+    const start = comparePair.start;
+    const end = comparePair.end;
+    const options = photosAscending(officialPhotos).map((photo) => ({
+      value: photo.id,
+      label: `${dateLabel(photo.measuredOn)} · ${poseMeta(photo.pose).label}`,
+    }));
+
+    const pickStart = (id: string) => {
+      if (end?.id === id && start?.id) setCompareEndId(start.id);
+      setCompareStartId(id);
+    };
+    const pickEnd = (id: string) => {
+      if (start?.id === id && end?.id) setCompareStartId(end.id);
+      setCompareEndId(id);
+    };
+
+    return (
+      <>
+        <Row style={{ justifyContent: 'space-between', marginTop: S.lg, marginBottom: 4, flexWrap: 'wrap', gap: 8 }}>
+          <Row gap={7}>
+            <Ionicons name="git-compare-outline" size={17} color={C.orange} />
+            <Text style={[T.h3, { fontSize: 13.5 }]}>Comparar transformação</Text>
+          </Row>
+          <Text style={st.chartHint}>arraste o divisor</Text>
+        </Row>
+
+        <View style={st.compareSelects}>
+          <View style={st.compareSelect}>
+            <Text style={st.compareLabel}>ANTES</Text>
+            <Select value={start?.id ?? ''} options={options} onChange={pickStart} placeholder="Escolher foto" />
+          </View>
+          <Pressable
+            onPress={() => {
+              if (!start || !end) return;
+              setCompareStartId(end.id);
+              setCompareEndId(start.id);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Inverter fotos do comparador"
+            style={({ pressed }) => [st.swap, pressed && { opacity: 0.7 }]}
+          >
+            <Ionicons name="swap-horizontal" size={18} color={C.tx} />
+          </Pressable>
+          <View style={st.compareSelect}>
+            <Text style={st.compareLabel}>DEPOIS</Text>
+            <Select value={end?.id ?? ''} options={options} onChange={pickEnd} placeholder="Escolher foto" />
+          </View>
+        </View>
+
+        {start && end ? (
+          <>
+            <View style={{ marginTop: S.md }}>
+              <TransformComparator start={start} end={end} />
+            </View>
+            <Row gap={8} style={{ marginTop: S.md, flexWrap: 'wrap' }}>
+              <InfoPill
+                icon="calendar-outline"
+                label={`${daysBetween(start.measuredOn, end.measuredOn)} dias entre as fotos`}
+              />
+              <InfoPill icon={poseMeta(start.pose).icon} label={`Antes: ${poseMeta(start.pose).label}`} />
+              <InfoPill icon={poseMeta(end.pose).icon} label={`Depois: ${poseMeta(end.pose).label}`} />
+            </Row>
+            <Row gap={8} style={{ marginTop: 10, flexWrap: 'wrap' }}>
+              <Btn label="Ver foto anterior" size="sm" variant="quiet" icon="expand-outline" onPress={() => setViewerPhoto(start)} />
+              <Btn label="Ver foto atual" size="sm" variant="quiet" icon="expand-outline" onPress={() => setViewerPhoto(end)} />
+            </Row>
+          </>
+        ) : null}
+      </>
+    );
+  };
+
+  const performance = () => (
+    <>
+      <SectionTitle icon="bar-chart-outline" title="Performance nos treinos" />
+      <Row gap={9} style={{ flexWrap: 'wrap' }}>
+        <SummaryCard label="Sessões" value={String(mine.length)} icon="barbell-outline" />
+        <SummaryCard label="Volume total" value={`${fmtVol(totalVolume)} kg`} icon="trending-up-outline" />
+      </Row>
+
+      <Card style={{ marginTop: 9 }}>
+        <Text style={T.h3}>Frequência · últimos 7 dias</Text>
+        <Row gap={6} style={{ height: 122, alignItems: 'flex-end', marginTop: 15 }}>
+          {week.map(({ date, count }, index) => (
+            <View key={date.toISOString()} style={{ flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+              <Text style={[T.mono, { fontSize: 9, color: C.mut }]}>{count || ''}</Text>
+              <View style={{
+                width: '100%', maxWidth: 34, minHeight: 4, height: `${Math.max(4, (count / maxWeek) * 100)}%`,
+                borderRadius: 6, backgroundColor: count ? C.orange : C.s3,
+              }} />
+              <Text style={[T.label, { fontSize: 8, color: index === 6 ? C.orange : C.dim }]}>{weekday(date)}</Text>
+            </View>
+          ))}
+        </Row>
+      </Card>
+
+      {exerciseOptions.length > 0 ? (
+        <Card style={{ marginTop: 9 }}>
+          <Text style={T.h3}>Progressão por exercício</Text>
+          <View style={{ marginTop: 10 }}>
+            <Select value={selectedExercise} onChange={setExerciseId} options={exerciseOptions} placeholder="Selecione um exercício" />
+          </View>
+          <MetricChips
+            options={[
+              { value: 'load' as const, label: 'Carga', short: 'Carga', unit: 'kg' },
+              { value: 'volume' as const, label: 'Volume', short: 'Volume', unit: 'kg' },
+            ]}
+            value={performanceMetric}
+            onChange={setPerformanceMetric}
+          />
+          <TrendLine
+            points={selectedLogs.map((entry) => ({ value: entry[performanceMetric], label: dateLabel(entry.date) }))}
+            unit="kg"
+            width={chartWidth}
+          />
+        </Card>
+      ) : (
+        <Card style={{ marginTop: 9 }}>
+          <Empty icon="barbell-outline" title="Ainda sem dados de carga" body="A progressão dos exercícios aparecerá quando houver sessões registradas." />
+        </Card>
+      )}
+
+      <Btn
+        label={showHistory ? 'Ocultar histórico de treinos' : 'Ver histórico completo de treinos'}
+        icon={showHistory ? 'chevron-up' : 'calendar-outline'}
+        variant="secondary"
+        size="sm"
+        onPress={() => setShowHistory((value) => !value)}
+        style={{ marginTop: S.md }}
+      />
+      {showHistory && (
+        <Card style={{ marginTop: S.md }}>
+          <Text style={T.h3}>Histórico de treinos</Text>
+          {mine.length ? mine.slice().reverse().map((session) => (
+            <Row key={session.id} style={{ justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={[T.body, { fontSize: 12 }]} numberOfLines={1}>{session.title}</Text>
+                <Text style={T.tiny}>{dateLabel(session.date)}</Text>
+              </View>
+              <Text style={[T.monoB, { fontSize: 11 }]}>{fmtVol(session.volume)} kg</Text>
+            </Row>
+          )) : <Text style={[T.small, { marginTop: 10 }]}>Nenhuma sessão registrada.</Text>}
+        </Card>
+      )}
+    </>
+  );
+
+  const content = tab === 'overview' ? overview()
+    : tab === 'assessments' ? assessments()
+      : tab === 'photos' ? photosTab()
+        : tab === 'compare' ? compare()
+          : performance();
+
   return (
     <Screen>
-      <Kicker>acompanhamento personalizado</Kicker>
+      <Kicker>evolução e transformação corporal</Kicker>
 
       {role === 'coach' && students.length > 0 && (
         <View style={{ marginTop: S.md }}>
@@ -199,8 +740,9 @@ export default function Progress() {
             onChange={(value) => {
               setSelectedId(value);
               setExerciseId('');
-              setFormOpen(false);
               setShowHistory(false);
+              setCompareStartId('');
+              setCompareEndId('');
             }}
             options={students.map((item) => ({ value: item.id, label: item.name }))}
             placeholder="Selecione um aluno"
@@ -209,374 +751,132 @@ export default function Progress() {
       )}
 
       {student ? (
-        <>
-          <Card style={{ marginTop: S.md, padding: 12 }}>
-            <Row gap={11}>
-              {student.avatarUrl ? (
-                <Image
-                  key={student.avatarUrl}
-                  source={{ uri: student.avatarUrl }}
-                  style={lhp.studentAvatar}
-                  resizeMode="cover"
-                />
-              ) : (
-                <Avatar name={student.name} id={student.id} size={62} />
-              )}
-              <View style={{ flex: 1 }}>
-                <Row gap={6}>
-                  <Text style={[T.h3, { flexShrink: 1 }]} numberOfLines={1}>{student.name}</Text>
-                  <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: student.status === 'ativo' ? C.green : C.dim }} />
-                </Row>
-                <Text style={[T.tiny, { marginTop: 3 }]}>Aluno desde {dateLabel(student.since)}</Text>
-                <Pressable
-                  onPress={() => {
-                    if (!canSeeLoadHistory) { openModal({ type: 'loadHistoryPaywall' }); return; }
-                    setShowHistory((visible) => !visible);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !canSeeLoadHistory }}
-                  style={lhp.historyButton}
-                >
-                  <Row gap={5}>
-                    <Ionicons name={canSeeLoadHistory ? 'calendar-outline' : 'lock-closed'} size={13} color={canSeeLoadHistory ? C.orange : C.brand} />
-                    <Text style={[lhp.historyLabel, !canSeeLoadHistory && lhp.historyLabelLocked]}>
-                      {canSeeLoadHistory
-                        ? (showHistory ? 'Ocultar histórico' : 'Ver Histórico Completo')
-                        : 'Desbloquear Performance'}
-                    </Text>
+        isDesktop && role === 'coach' ? (
+          <View style={st.desktop}>
+            <View style={st.sidebar}>
+              {renderProfileCard()}
+              {!!latest && (
+                <Card style={{ marginTop: S.md, padding: 13 }}>
+                  <Row gap={7} style={{ marginBottom: 6 }}>
+                    <Ionicons name="git-compare-outline" size={15} color={C.orange} />
+                    <Text style={[T.h3, { fontSize: 13 }]}>Última avaliação</Text>
                   </Row>
-                </Pressable>
-              </View>
-            </Row>
-          </Card>
-
-          <Row gap={5} style={{ marginTop: S.md, padding: 4, borderRadius: 14, backgroundColor: C.s1, borderWidth: 1, borderColor: C.line }}>
-            <TabButton label="Medidas" icon="body-outline" selected={tab === 'measures'} onPress={() => setTab('measures')} />
-            <TabButton label="Fotos" icon="images-outline" selected={tab === 'photos'} onPress={() => setTab('photos')} />
-            <TabButton
-              label="Performance"
-              icon="stats-chart-outline"
-              locked={!canSeeLoadHistory}
-              selected={tab === 'performance'}
-              onPress={() => {
-                if (!canSeeLoadHistory) {
-                  openModal({ type: 'loadHistoryPaywall' });
-                  return;
-                }
-                setTab('performance');
-              }}
-            />
-          </Row>
-
-          {tab === 'measures' && (
-            <>
-              <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: S.lg, marginBottom: 9 }}>
-                <Row gap={7} style={{ flexShrink: 1 }}>
-                  <Ionicons name="fitness-outline" size={17} color={C.orange} />
-                  <Text style={[T.h3, { fontSize: 13.5, flexShrink: 1 }]} numberOfLines={1}>Medidas Corporais</Text>
-                </Row>
-                <Btn
-                  label={formOpen ? 'Fechar avaliação' : 'Registrar medidas'}
-                  icon={formOpen ? 'close' : 'add'}
-                  size="sm"
-                  variant={formOpen ? 'quiet' : 'orange'}
-                  onPress={() => setFormOpen((open) => !open)}
-                />
-              </Row>
-              {formOpen && <MeasurementForm
-                weight={weightInput} waist={waistInput} hip={hipInput} target={targetInput}
-                onWeight={setWeightInput} onWaist={setWaistInput} onHip={setHipInput} onTarget={setTargetInput}
-                onSave={() => { void saveMeasurement(); }} saving={saving}
-              />}
-              {currentMeasure ? (
-                <>
-                  <Row gap={8} style={{ alignItems: 'stretch' }}>
-                    <MeasureCard title="Anterior" entry={previousMeasure} />
-                    <MeasureCard title="Agora" entry={currentMeasure} />
-                  </Row>
-                  {previousMeasure && currentMeasure.weightKg != null && previousMeasure.weightKg != null && (
-                    <View style={{ alignItems: 'center', marginTop: -4 }}>
-                      <ChangeBadge value={currentMeasure.weightKg - previousMeasure.weightKg} />
-                    </View>
-                  )}
-                  {currentMeasure.targetWeightKg != null && currentMeasure.weightKg != null && (
-                    <GoalCard
-                      current={currentMeasure.weightKg}
-                      target={currentMeasure.targetWeightKg}
-                      start={measurements.find((entry) => entry.weightKg != null)?.weightKg ?? currentMeasure.weightKg}
-                    />
-                  )}
-                  <SectionTitle icon="stats-chart-outline" title="Gráficos de Evolução" compact />
-                  <MetricChips
-                    options={measureMetrics}
-                    value={measureMetric}
-                    onChange={setMeasureMetric}
-                  />
-                  <Card style={{ marginTop: 9, padding: 12 }}>
-                    <Text style={[T.tiny, { marginBottom: 8 }]}>
-                      {measureMetrics.find((item) => item.value === measureMetric)?.label} · histórico de avaliações
-                    </Text>
-                    <TrendChart
-                      values={measurements.flatMap((entry) => {
-                        const value = entry[measureMetric];
-                        return value == null ? [] : [{ value, label: dateLabel(entry.measuredOn) }];
-                      })}
-                      unit={measureMetrics.find((item) => item.value === measureMetric)?.unit ?? ''}
-                      width={Math.min(screenWidth - 68, 560)}
-                    />
-                  </Card>
-                </>
-              ) : (
-                <Card style={{ marginTop: 8, paddingVertical: 6 }}>
-                  <Empty
-                    icon="body-outline"
-                    title="Ainda sem medidas registradas"
-                    body="Registre peso, cintura ou quadril para acompanhar as mudanças entre avaliações."
-                  />
+                  <Text style={st.sidebarDate}>{dateLabel(latest.measuredOn)}</Text>
+                  <LatestStats latest={latest} previous={previous} />
                 </Card>
               )}
-            </>
-          )}
-
-          {tab === 'photos' && (
-            <>
-              <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: S.lg, marginBottom: 9 }}>
-                <Row gap={7}>
-                  <Ionicons name="images-outline" size={17} color={C.orange} />
-                  <Text style={[T.h3, { fontSize: 13.5 }]}>Fotos de Evolução</Text>
-                </Row>
-                <Btn
-                  label={photoSaving ? 'Enviando...' : 'Adicionar foto'}
-                  icon={photoSaving ? 'hourglass-outline' : 'camera-outline'}
-                  size="sm"
-                  variant="orange"
-                  disabled={photoSaving}
-                  onPress={() => { void choosePhoto(); }}
-                />
-              </Row>
-              {studentPhotos.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: S.md }}>
-                  {studentPhotos.map((photo) => (
-                    <Pressable key={photo.id} onPress={() => setSelectedPhoto(photo)} style={{ width: '48%', flexGrow: 1, maxWidth: '49%' }}>
-                      <Image source={{ uri: photo.imageUrl }} resizeMode="cover" style={{ width: '100%', aspectRatio: 0.82, borderRadius: 13, backgroundColor: C.s2, borderWidth: 1, borderColor: C.line2 }} />
-                      <Text style={[T.tiny, { marginTop: 5, textAlign: 'center' }]}>{dateLabel(photo.measuredOn)}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : (
-                <Card style={{ marginTop: S.md }}>
-                  <Empty icon="camera-outline" title="Nenhuma foto registrada" body="Adicione uma foto para acompanhar a evolução visual do aluno." />
-                </Card>
-              )}
-            </>
-          )}
-
-          {tab === 'performance' && canSeeLoadHistory && (
-            <>
-              <SectionTitle icon="bar-chart-outline" title="Performance nos Treinos" />
-              <Row gap={9} style={{ marginTop: 8 }}>
-                <SummaryCard label="Sessões" value={String(mine.length)} icon="barbell-outline" />
-                <SummaryCard label="Volume total" value={`${fmtVol(totalVolume)} kg`} icon="trending-up-outline" />
-              </Row>
-              <Card style={{ marginTop: 9 }}>
-                <Text style={T.h3}>Frequência · últimos 7 dias</Text>
-                <Row gap={6} style={{ height: 122, alignItems: 'flex-end', marginTop: 15 }}>
-                  {week.map(({ date, count }, index) => (
-                    <View key={date.toISOString()} style={{ flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
-                      <Text style={[T.mono, { fontSize: 9, color: C.mut }]}>{count || ''}</Text>
-                      <View style={{
-                        width: '100%', maxWidth: 34, minHeight: 4, height: `${Math.max(4, (count / maxWeek) * 100)}%`,
-                        borderRadius: 6, backgroundColor: count ? C.orange : C.s3,
-                      }} />
-                      <Text style={[T.label, { fontSize: 8, color: index === 6 ? C.orange : C.dim }]}>{weekday(date)}</Text>
-                    </View>
-                  ))}
-                </Row>
-              </Card>
-              {exerciseOptions.length > 0 ? (
-                <Card style={{ marginTop: 9 }}>
-                  <Text style={T.h3}>Progressão por exercício</Text>
-                  <View style={{ marginTop: 10 }}>
-                    <Select value={selectedExercise} onChange={setExerciseId} options={exerciseOptions} placeholder="Selecione um exercício" />
-                  </View>
-                  <MetricChips
-                    options={[
-                      { value: 'load' as const, label: 'Carga', short: 'Carga', unit: 'kg' },
-                      { value: 'volume' as const, label: 'Volume', short: 'Volume', unit: 'kg' },
-                    ]}
-                    value={performanceMetric}
-                    onChange={setPerformanceMetric}
-                  />
-                  <TrendChart
-                    values={selectedLogs.map((entry) => ({
-                      value: entry[performanceMetric],
-                      label: dateLabel(entry.date),
-                    }))}
-                    unit="kg"
-                    width={Math.min(screenWidth - 68, 560)}
-                  />
-                </Card>
-              ) : (
-                <Card style={{ marginTop: 9 }}>
-                  <Empty icon="barbell-outline" title="Ainda sem dados de carga" body="A progressão dos exercícios aparecerá quando houver sessões registradas." />
-                </Card>
-              )}
-            </>
-          )}
-
-          {showHistory && canSeeLoadHistory && (
-            <Card style={{ marginTop: S.md }}>
-              <Text style={T.h3}>Histórico de treinos</Text>
-              {mine.length ? mine.slice().reverse().map((session) => (
-                <Row key={session.id} style={{ justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={[T.body, { fontSize: 12 }]} numberOfLines={1}>{session.title}</Text>
-                    <Text style={T.tiny}>{dateLabel(session.date)}</Text>
-                  </View>
-                  <Text style={[T.monoB, { fontSize: 11 }]}>{fmtVol(session.volume)} kg</Text>
-                </Row>
-              )) : <Text style={[T.small, { marginTop: 10 }]}>Nenhuma sessão registrada.</Text>}
-            </Card>
-          )}
-        </>
+            </View>
+            <View style={st.main}>
+              {renderTabs()}
+              {content}
+            </View>
+          </View>
+        ) : (
+          <>
+            {renderProfileCard()}
+            {renderTabs()}
+            {content}
+          </>
+        )
       ) : (
         <Card style={{ marginTop: S.lg }}>
           <Empty icon="people-outline" title="Nenhum aluno disponível" body="Adicione ou vincule um aluno para acompanhar a evolução." />
         </Card>
       )}
-      <Modal
-        visible={selectedPhoto != null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedPhoto(null)}
-      >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', justifyContent: 'center', padding: S.lg }}>
-          <Pressable onPress={() => setSelectedPhoto(null)} style={{ position: 'absolute', top: 45, right: 20, zIndex: 1, padding: 8 }}>
-            <Ionicons name="close" size={27} color="#fff" />
-          </Pressable>
-          {selectedPhoto && (
-            <>
-              <Image source={{ uri: selectedPhoto.imageUrl }} resizeMode="contain" style={{ width: '100%', height: '72%' }} />
-              <Text style={{ color: '#fff', textAlign: 'center', fontFamily: F.bodyS, marginTop: 10 }}>
-                Foto de evolução · {dateLabel(selectedPhoto.measuredOn)}
-              </Text>
-              <Row gap={10} style={{ justifyContent: 'center', marginTop: 18 }}>
-                <Btn label="Fechar" variant="quiet" onPress={() => setSelectedPhoto(null)} />
-                <Btn label={photoDeleting ? 'Removendo...' : 'Excluir foto'} icon="trash-outline" variant="danger" disabled={photoDeleting} onPress={() => { void deleteSelectedPhoto(); }} />
-              </Row>
-            </>
-          )}
-        </View>
-      </Modal>
+
+      <AssessmentSheet
+        visible={assessmentOpen}
+        studentName={student?.name}
+        saving={savingAssessment}
+        onClose={() => { if (!savingAssessment) setAssessmentOpen(false); }}
+        onSubmit={(values) => { void saveAssessment(values); }}
+      />
+      <PhotoUploadSheet
+        visible={photoUploadOpen}
+        studentName={student?.name}
+        saving={savingPhoto}
+        onClose={() => { if (!savingPhoto) setPhotoUploadOpen(false); }}
+        onSubmit={(values) => { void uploadPhoto(values); }}
+      />
+      <PhotoViewerModal
+        photo={viewerPhoto}
+        studentName={student?.name}
+        canManage={role === 'coach'}
+        busy={photoBusy}
+        onClose={() => { if (!photoBusy) setViewerPhoto(null); }}
+        onDelete={askDeletePhoto}
+        onApproval={(photo, status) => { void changeApproval(photo, status); }}
+      />
     </Screen>
   );
 }
 
-const lhp = StyleSheet.create({
-  studentAvatar: {
-    width: 62,
-    height: 62,
-    borderRadius: 19,
-    backgroundColor: '#141519',
-    borderWidth: 1,
-    borderColor: '#2A2B30',
-  },
-  historyButton: { marginTop: 7, alignSelf: 'flex-start' },
-  historyLabel: { color: '#E8112D', fontFamily: F.bodyS, fontSize: 10.5 },
-  historyLabelLocked: { color: '#E8112D' },
-});
+/* -------------------------------------------------------------------------- */
 
-function TabButton({
-  label, icon, locked = false, selected, onPress,
-}: {
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  locked?: boolean;
-  selected: boolean;
-  onPress: () => void;
-}) {
+/** Evita repetir o default quando um dos selects ainda não foi tocado. */
+function defaultPairWithSelection(photos: ProgressPhoto[], startId: string, endId: string) {
+  const fallback = defaultPhotoPair(photos);
+  const start = photos.find((photo) => photo.id === startId) ?? fallback.start;
+  const end = photos.find((photo) => photo.id === endId) ?? fallback.end;
+  return { start, end };
+}
+
+function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={locked ? `${label}, exclusivo do Pro` : label}
-      accessibilityState={{ selected }}
-      style={{
-        flex: 1, minHeight: 38, borderRadius: 11, backgroundColor: selected ? C.orange : 'transparent',
-        alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4, paddingHorizontal: 3,
-      }}
-    >
-      <Ionicons name={locked ? 'lock-closed' : icon} size={13} color={selected ? '#fff' : locked ? C.brand : C.mut} />
-      <Text numberOfLines={1} style={{ color: selected ? '#fff' : locked ? C.brand : C.mut, fontFamily: F.bodyS, fontSize: 10.5 }}>{label}</Text>
-    </Pressable>
+    <View>
+      <Text style={st.miniLabel}>{label}</Text>
+      <Text style={st.miniValue}>{value}</Text>
+    </View>
+  );
+}
+
+function LatestStats({ latest, previous }: { latest: ProgressMeasurement; previous?: ProgressMeasurement }) {
+  const metrics = METRICS.filter((metric) => latest[metric.key] != null).slice(0, 4);
+  if (!metrics.length) return <Text style={st.sidebarEmpty}>Sem medidas preenchidas.</Text>;
+  return (
+    <View style={{ gap: 8, marginTop: 4 }}>
+      {metrics.map((metric) => {
+        const current = latest[metric.key] as number;
+        const before = previous?.[metric.key];
+        return (
+          <Row key={metric.key} style={{ justifyContent: 'space-between' }}>
+            <Text style={st.miniLabel}>{metric.short}</Text>
+            <Row gap={6}>
+              <Text style={st.miniValue}>{formatNumber(current, 1)} {metric.unit}</Text>
+              {typeof before === 'number' && before !== current && (
+                <Text style={{
+                  fontFamily: F.mono,
+                  fontSize: 9,
+                  color: metric.positiveTrend === 'down'
+                    ? (current < before ? C.green : C.danger)
+                    : C.mut,
+                }}>
+                  {formatSigned(current - before, metric.unit)}
+                </Text>
+              )}
+            </Row>
+          </Row>
+        );
+      })}
+    </View>
+  );
+}
+
+function InfoPill({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; label: string }) {
+  return (
+    <View style={st.infoPill}>
+      <Ionicons name={icon} size={12} color={C.mut} />
+      <Text style={st.infoPillText}>{label}</Text>
+    </View>
   );
 }
 
 function SectionTitle({ icon, title, compact = false }: { icon: keyof typeof Ionicons.glyphMap; title: string; compact?: boolean }) {
   return (
-    <Row gap={7} style={{ marginTop: compact ? S.md : S.lg, marginBottom: compact ? 7 : 9 }}>
-      <Ionicons name={icon} size={17} color={C.orange} />
+    <Row gap={7} style={{ marginTop: compact ? S.md : S.xl, marginBottom: compact ? 7 : 9 }}>
+      <Ionicons name={icon} size={16} color={C.orange} />
       <Text style={[T.h3, { fontSize: 13.5 }]}>{title}</Text>
     </Row>
-  );
-}
-
-function MeasureCard({ title, entry }: { title: string; entry?: ProgressMeasurement }) {
-  return (
-    <Card style={{ flex: 1, minWidth: 0, padding: 11, backgroundColor: C.s1 }}>
-      <Text style={[T.tiny, { textAlign: 'center' }]}>{title}</Text>
-      <Text style={[T.label, { textAlign: 'center', marginTop: 2, fontSize: 8 }]}>{entry ? dateLabel(entry.measuredOn) : 'Sem avaliação anterior'}</Text>
-      <Text style={{ fontFamily: F.dispX, fontSize: 18, color: C.tx, textAlign: 'center', marginTop: 8 }}>
-        {numberLabel(entry?.weightKg)} <Text style={{ fontFamily: F.body, fontSize: 10, color: C.mut }}>kg</Text>
-      </Text>
-      <Text style={[T.tiny, { textAlign: 'center', fontSize: 9 }]}>Peso</Text>
-      <Row style={{ justifyContent: 'space-between', marginTop: 9 }}>
-        <MeasureValue label="Cintura" value={entry?.waistCm} />
-        <MeasureValue label="Quadril" value={entry?.hipCm} />
-      </Row>
-    </Card>
-  );
-}
-
-function MeasureValue({ label, value }: { label: string; value?: number | null }) {
-  return (
-    <View style={{ flex: 1, alignItems: 'center' }}>
-      <Text style={{ fontFamily: F.bodyS, fontSize: 12, color: C.tx }}>{numberLabel(value, 0)} <Text style={{ fontFamily: F.body, fontSize: 9, color: C.mut }}>cm</Text></Text>
-      <Text style={[T.tiny, { fontSize: 8 }]}>{label}</Text>
-    </View>
-  );
-}
-
-function ChangeBadge({ value }: { value: number }) {
-  const sign = value > 0 ? '+' : '';
-  return (
-    <View style={{ minWidth: 80, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 15, backgroundColor: C.orange, alignItems: 'center' }}>
-      <Text style={{ color: '#fff', fontFamily: F.bodyS, fontSize: 11 }}>{sign}{numberLabel(value)} kg</Text>
-      <Text style={{ color: '#fff', fontFamily: F.body, fontSize: 8.5 }}>desde a avaliação anterior</Text>
-    </View>
-  );
-}
-
-function GoalCard({ current, target, start }: { current: number; target: number; start: number }) {
-  const progress = Math.max(0, Math.min(100, start === target ? 100 : ((start - current) / (start - target)) * 100));
-  const isComplete = progress >= 100;
-  return (
-    <Card style={{ marginTop: 9, padding: 12 }}>
-      <Row gap={8}>
-        <Ionicons name="locate-outline" size={17} color={C.orange} />
-        <Text style={[T.body, { flex: 1, fontSize: 12 }]}>Meta do Aluno</Text>
-        <Text style={T.tiny}>{numberLabel(target)} kg</Text>
-      </Row>
-      <Row gap={9} style={{ marginTop: 7 }}>
-        <Meter value={progress} height={5} />
-        <Text style={{ color: C.tx, fontFamily: F.bodyS, fontSize: 11 }}>{numberLabel(current)} kg</Text>
-      </Row>
-      <View style={{ marginTop: 9, borderRadius: 9, padding: 6, backgroundColor: isComplete ? alpha(C.green, 0.12) : alpha(C.orange, 0.1), alignItems: 'center' }}>
-              <Text style={{ color: isComplete ? C.green : C.orange, fontFamily: F.bodyS, fontSize: 10 }}>
-          {isComplete ? 'Meta atingida!' : `${Math.round(progress)}% do caminho até a meta`}
-        </Text>
-      </View>
-    </Card>
   );
 }
 
@@ -592,11 +892,19 @@ function MetricChips<T extends string>({
       {options.map((option) => {
         const selected = value === option.value;
         return (
-          <Pressable key={option.value} onPress={() => onChange(option.value)} style={{
-            paddingHorizontal: 11, paddingVertical: 6, borderRadius: 99,
-            backgroundColor: selected ? C.orange : C.s2, borderWidth: 1, borderColor: selected ? C.orange : C.line2,
-          }}>
-            <Text style={{ color: selected ? '#fff' : C.mut, fontFamily: F.bodyS, fontSize: 10 }}>{option.short}</Text>
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            style={{
+              paddingHorizontal: 11, paddingVertical: 6, borderRadius: R.pill,
+              backgroundColor: selected ? C.orange : C.s2,
+              borderWidth: 1,
+              borderColor: selected ? C.orange : C.line2,
+            }}
+          >
+            <Text style={{ color: selected ? '#FFFFFF' : C.mut, fontFamily: F.bodyS, fontSize: 10 }}>{option.short}</Text>
           </Pressable>
         );
       })}
@@ -604,54 +912,9 @@ function MetricChips<T extends string>({
   );
 }
 
-function TrendChart({ values, unit, width }: { values: { value: number; label: string }[]; unit: string; width: number }) {
-  const height = 152;
-  const left = 35;
-  const right = 9;
-  const top = 14;
-  const bottom = 25;
-  if (!values.length) {
-    return <View style={{ height: 105, alignItems: 'center', justifyContent: 'center' }}><Text style={T.tiny}>Registre mais avaliações para visualizar a tendência.</Text></View>;
-  }
-  const numbers = values.map((entry) => entry.value);
-  const min = Math.min(...numbers);
-  const max = Math.max(...numbers);
-  const range = max - min || Math.max(max * 0.08, 1);
-  const chartWidth = Math.max(80, width - left - right);
-  const chartHeight = height - top - bottom;
-  const points = values.map((entry, index) => ({
-    x: left + (values.length === 1 ? chartWidth / 2 : (index / (values.length - 1)) * chartWidth),
-    y: top + ((max + range * 0.08 - entry.value) / (range * 1.16)) * chartHeight,
-  }));
-  const linePath = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
-  const fillPath = `${linePath} L ${points[points.length - 1].x} ${height - bottom} L ${points[0].x} ${height - bottom} Z`;
-  const axisValues = [max, (max + min) / 2, min];
-
-  return (
-    <View>
-      <Svg width={width} height={height}>
-        {axisValues.map((value, index) => {
-          const y = top + (index / 2) * chartHeight;
-          return <Line key={index} x1={left} y1={y} x2={width - right} y2={y} stroke={C.line2} strokeDasharray="3 4" />;
-        })}
-        <Path d={fillPath} fill={alpha(C.orange, 0.13)} />
-        <Path d={linePath} fill="none" stroke={C.orange} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-        {points.map((point, index) => <Circle key={index} cx={point.x} cy={point.y} r={3.5} fill={C.orange} stroke={C.bg} strokeWidth={1.5} />)}
-      </Svg>
-      <View style={{ position: 'absolute', top: 8, bottom: 28, left: 0, justifyContent: 'space-between' }}>
-        {axisValues.map((value, index) => <Text key={index} style={{ color: C.mut, fontFamily: F.mono, fontSize: 8 }}>{numberLabel(value)} {unit}</Text>)}
-      </View>
-      <Row style={{ justifyContent: 'space-between', paddingLeft: left, paddingRight: right }}>
-        <Text style={[T.tiny, { fontSize: 8 }]}>{values[0].label}</Text>
-        {values.length > 1 && <Text style={[T.tiny, { fontSize: 8 }]}>{values[values.length - 1].label}</Text>}
-      </Row>
-    </View>
-  );
-}
-
 function SummaryCard({ label, value, icon }: { label: string; value: string; icon: keyof typeof Ionicons.glyphMap }) {
   return (
-    <Card style={{ flex: 1, padding: 12 }}>
+    <Card style={{ flex: 1, minWidth: 150, padding: 12 }}>
       <Row gap={7}>
         <Ionicons name={icon} size={15} color={C.orange} />
         <Text style={[T.tiny, { flex: 1, color: C.tx }]}>{label}</Text>
@@ -661,27 +924,139 @@ function SummaryCard({ label, value, icon }: { label: string; value: string; ico
   );
 }
 
-function MeasurementForm({
-  weight, waist, hip, target, onWeight, onWaist, onHip, onTarget, onSave, saving,
-}: {
-  weight: string; waist: string; hip: string; target: string;
-  onWeight: (value: string) => void; onWaist: (value: string) => void;
-  onHip: (value: string) => void; onTarget: (value: string) => void;
-  onSave: () => void; saving: boolean;
-}) {
-  return (
-    <Card style={{ marginTop: S.md }}>
-      <Text style={[T.h3, { fontFamily: F.bodyB }]}>Nova avaliação · {dateLabel(todayKey())}</Text>
-      <Text style={[T.tiny, { marginTop: 4 }]}>Preencha as medidas disponíveis. Pelo menos uma é necessária.</Text>
-      <Row gap={9} style={{ marginTop: 14 }}>
-        <Field label="Peso (kg)"><Input value={weight} onChangeText={onWeight} keyboardType="decimal-pad" placeholder="Ex.: 72,8" /></Field>
-        <Field label="Cintura (cm)"><Input value={waist} onChangeText={onWaist} keyboardType="decimal-pad" placeholder="Ex.: 84" /></Field>
-      </Row>
-      <Row gap={9} style={{ marginTop: 11 }}>
-        <Field label="Quadril (cm)"><Input value={hip} onChangeText={onHip} keyboardType="decimal-pad" placeholder="Ex.: 103" /></Field>
-        <Field label="Meta de peso (kg)"><Input value={target} onChangeText={onTarget} keyboardType="decimal-pad" placeholder="Opcional" /></Field>
-      </Row>
-      <Btn label={saving ? 'Salvando...' : 'Salvar avaliação'} icon="checkmark" variant="orange" disabled={saving} style={{ marginTop: 14, alignSelf: 'stretch' }} onPress={onSave} />
-    </Card>
-  );
-}
+const st = StyleSheet.create({
+  desktop: { flexDirection: 'row', alignItems: 'flex-start', gap: S.lg, marginTop: 2 },
+  sidebar: { width: 320, flexShrink: 0 },
+  main: { flex: 1, minWidth: 0 },
+  avatar: {
+    width: 58,
+    height: 58,
+    borderRadius: 17,
+    backgroundColor: C.s2,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  miniLabel: {
+    fontFamily: F.monoB,
+    fontSize: 8,
+    letterSpacing: 0.7,
+    color: C.dim,
+    textTransform: 'uppercase',
+  },
+  miniValue: { fontFamily: F.bodyS, fontSize: 11.5, color: C.tx, marginTop: 1 },
+  tabRow: {
+    flexDirection: 'row',
+    gap: 5,
+    padding: 4,
+    borderRadius: 14,
+    backgroundColor: C.s1,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  tab: {
+    minHeight: 38,
+    minWidth: 84,
+    flexGrow: 1,
+    paddingHorizontal: 10,
+    borderRadius: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  tabActive: { backgroundColor: C.orange },
+  tabLabel: { color: C.mut, fontFamily: F.bodyS, fontSize: 10.5 },
+  chartHint: { fontFamily: F.body, fontSize: 9.5, color: C.dim },
+  helper: { fontFamily: F.body, fontSize: 10.5, lineHeight: 15, color: C.dim },
+  pendingBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+    padding: 10,
+    borderRadius: R.md,
+    borderWidth: 1,
+    borderColor: alpha(C.amber, 0.3),
+    backgroundColor: alpha(C.amber, 0.08),
+    marginTop: S.md,
+  },
+  pendingText: { flex: 1, fontFamily: F.body, fontSize: 10.5, lineHeight: 15, color: C.amber },
+  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  photoFrame: {
+    width: '100%',
+    aspectRatio: 0.8,
+    borderRadius: 13,
+    overflow: 'hidden',
+    backgroundColor: C.s2,
+    borderWidth: 1,
+    borderColor: C.line2,
+  },
+  photoImage: { width: '100%', height: '100%' },
+  photoPose: {
+    position: 'absolute',
+    top: 7,
+    left: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+    borderRadius: R.pill,
+    backgroundColor: 'rgba(5,6,15,0.72)',
+    borderWidth: 1,
+    borderColor: alpha(C.tx, 0.18),
+  },
+  photoPoseText: { fontFamily: F.bodyS, fontSize: 9, color: C.tx },
+  photoStatus: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 3,
+    paddingHorizontal: 6,
+    borderRadius: R.pill,
+  },
+  photoStatusText: { fontFamily: F.monoB, fontSize: 7.5, letterSpacing: 0.4 },
+  photoDate: { fontFamily: F.bodyS, fontSize: 11, color: C.tx, marginTop: 5, textAlign: 'center' },
+  photoMeta: { fontFamily: F.body, fontSize: 9.5, color: C.dim, textAlign: 'center', marginTop: 1 },
+  compareSelects: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    marginTop: S.md,
+  },
+  compareSelect: { flex: 1, minWidth: 0 },
+  compareLabel: {
+    fontFamily: F.monoB,
+    fontSize: 9,
+    letterSpacing: 1,
+    color: C.dim,
+    marginBottom: 5,
+  },
+  swap: {
+    width: 44,
+    height: 44,
+    borderRadius: R.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: C.input,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  infoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 5,
+    paddingHorizontal: 9,
+    borderRadius: R.pill,
+    backgroundColor: C.s1,
+    borderWidth: 1,
+    borderColor: C.line,
+  },
+  infoPillText: { fontFamily: F.body, fontSize: 10, color: C.mut },
+  sidebarDate: { fontFamily: F.mono, fontSize: 10, color: C.dim, marginBottom: 4 },
+  sidebarEmpty: { fontFamily: F.body, fontSize: 10.5, color: C.dim, marginTop: 6 },
+});

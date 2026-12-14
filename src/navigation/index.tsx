@@ -32,6 +32,7 @@ import Plans from '../screens/student/Plans';
 import History from '../screens/student/History';
 import SessionDetailScreen from '../screens/student/SessionDetail';
 import StudentProfile from '../screens/student/Profile';
+import MyEvolution from '../screens/student/MyEvolution';
 import Messages from '../screens/Messages';
 import ChatRoom from '../screens/ChatRoom';
 import Progress from '../screens/Progress';
@@ -74,6 +75,7 @@ const linking = {
       Messages: 'Messages',
       ChatRoom: 'ChatRoom',
       StudentDetail: 'StudentDetail',
+      MyEvolution: 'MyEvolution',
       WorkoutDetail: 'WorkoutDetail',
       SessionDetail: 'SessionDetail',
       // A aba "History" (aluno) já usa `/Tabs/History`; a tela empilhada
@@ -183,6 +185,9 @@ function AppBarHost() {
     case 'Progress':
       title = 'Evolução';
       break;
+    case 'MyEvolution':
+      title = 'Minha evolução';
+      break;
     case 'StudentDetail':
       title = 'Detalhes do aluno';
       break;
@@ -199,7 +204,7 @@ function AppBarHost() {
       break;
   }
 
-  const isPush = route === 'Progress' || route === 'StudentDetail' || route === 'WorkoutDetail' || route === 'ProgramDetail' || route === 'SessionDetail';
+  const isPush = route === 'Progress' || route === 'StudentDetail' || route === 'WorkoutDetail' || route === 'ProgramDetail' || route === 'SessionDetail' || route === 'MyEvolution';
   const backFallback = route === 'ProgramDetail'
     ? 'Programs'
     : route === 'StudentDetail'
@@ -208,7 +213,9 @@ function AppBarHost() {
         ? (role === 'coach' ? 'Workouts' : 'Plans')
         : route === 'SessionDetail'
           ? (role === 'coach' ? 'Agenda' : 'History')
-          : (role === 'coach' ? 'Dash' : 'Home');
+          : route === 'MyEvolution'
+            ? 'Home'
+            : (role === 'coach' ? 'Dash' : 'Home');
 
   const appBar = (
     <AppBar
@@ -350,6 +357,7 @@ export default function Navigation() {
             <Stack.Screen name="Builder" component={Builder} options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="ProgramDetail" component={ProgramDetail} />
             <Stack.Screen name="Progress" component={Progress} />
+            <Stack.Screen name="MyEvolution" component={MyEvolution} />
             <Stack.Screen name="Messages" component={Messages} />
             <Stack.Screen name="ChatRoom" component={ChatRoom} />
             <Stack.Screen name="StudentDetail" component={StudentDetailScreen} />

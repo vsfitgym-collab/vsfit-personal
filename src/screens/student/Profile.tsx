@@ -3,6 +3,7 @@ import {
   ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { F, initials } from '../../theme';
@@ -20,6 +21,7 @@ function dayStart(ts: number): number {
 }
 
 export default function StudentProfile() {
+  const nav = useNavigation<any>();
   const { primary, secondary } = useBrandTheme();
   const {
     students, sessions, workouts, programs, settings, updateSettings,
@@ -191,6 +193,22 @@ export default function StudentProfile() {
           <MetricCard label="Dias treinados" value={String(stats.trainedDays)} compact centered style={sp.metricCard} />
         </View>
 
+        <Pressable
+          onPress={() => nav.navigate('MyEvolution')}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir minha evolução"
+          style={({ pressed }) => [sp.evolutionCard, pressed && sp.pressed]}
+        >
+          <View style={sp.evolutionIcon}>
+            <Ionicons name="analytics-outline" size={18} color="#E8112D" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={sp.evolutionTitle}>Minha evolução</Text>
+            <Text style={sp.evolutionSub}>Medidas, fotos e comparação antes/depois</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color="#8E8E93" />
+        </Pressable>
+
         <Text style={sp.sectionTitle}>Preferências</Text>
         <View style={sp.prefList}>
           {preferences.map((item) => (
@@ -278,6 +296,17 @@ const sp = StyleSheet.create({
   link: { color: '#6B7280', fontFamily: F.body, fontSize: 10, marginTop: 2 },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
   metricCard: { flexBasis: '48%', flexGrow: 1, minWidth: 0 },
+  evolutionCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: '#141519', borderWidth: 1, borderColor: 'rgba(232,17,45,0.32)',
+    borderRadius: 16, padding: 14, marginBottom: 24,
+  },
+  evolutionIcon: {
+    width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(232,17,45,0.12)', borderWidth: 1, borderColor: 'rgba(232,17,45,0.28)',
+  },
+  evolutionTitle: { color: '#FFFFFF', fontFamily: F.bodyB, fontSize: 15 },
+  evolutionSub: { color: '#8E8E93', fontFamily: F.body, fontSize: 11.5, marginTop: 2 },
   sectionTitle: { color: '#FFFFFF', fontFamily: F.bodyB, fontSize: 18, fontWeight: '700', marginBottom: 12 },
   prefList: { gap: 12 },
   prefCard: {

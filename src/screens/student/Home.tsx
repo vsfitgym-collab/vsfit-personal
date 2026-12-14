@@ -45,6 +45,7 @@ export default function StudentHome() {
   const {
     students, workouts, programs, sessions, messages, coach, coachAvatarUri, activeStudentId,
     notificationSeenAt, readSessionAlertIds, dismissedNotificationIds,
+    progressMeasurements, progressPhotos,
   } = useApp();
   const syncStudentUpdates = useApp((state) => state.syncStudentUpdates);
   const syncThread = useApp((state) => state.syncThread);
@@ -94,6 +95,11 @@ export default function StudentHome() {
   const streak = streakOf(st.id, sessions);
   const doneSet = new Set(mine.map((item) => item.date));
   const next = nextWorkout(workouts, st.id);
+  const evolutionMeasures = progressMeasurements.filter((item) => item.studentId === st.id).length;
+  const evolutionPhotos = progressPhotos.filter((item) =>
+    item.studentId === st.id
+    && item.approvalStatus !== 'pending'
+    && item.approvalStatus !== 'rejected').length;
 
   const week = last7(mine);
   const weekSessions = week.reduce((acc, day) => acc + day.n, 0);
@@ -265,6 +271,26 @@ export default function StudentHome() {
             );
           })}
         </View>
+
+        <Pressable
+          onPress={() => nav.navigate('MyEvolution')}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir minha evolução"
+          style={({ pressed }) => [s.evolutionCard, pressed && s.pressed]}
+        >
+          <View style={s.evolutionIcon}>
+            <Ionicons name="analytics-outline" size={22} color="#E8112D" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.evolutionTitle}>Minha evolução</Text>
+            <Text style={s.evolutionSub} numberOfLines={2}>
+              {evolutionMeasures || evolutionPhotos
+                ? `${evolutionMeasures} ${evolutionMeasures === 1 ? 'avaliação' : 'avaliações'} · ${evolutionPhotos} ${evolutionPhotos === 1 ? 'foto' : 'fotos'}`
+                : 'Medidas, fotos e comparação antes/depois'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#8E8E93" />
+        </Pressable>
 
         <View style={s.sectionHead}>
           <Text style={s.sectionTitle}>Meus treinos</Text>
@@ -446,6 +472,17 @@ const s = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 32, marginBottom: 12 },
   sectionTitle: { color: '#FFFFFF', fontFamily: F.disp, fontSize: 18, fontWeight: '700' },
   sectionLink: { color: '#E8112D', fontFamily: F.bodyS, fontSize: 14 },
+  evolutionCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16,
+    backgroundColor: '#141519', borderWidth: 1, borderColor: 'rgba(232,17,45,0.32)',
+    borderRadius: 16, padding: 14,
+  },
+  evolutionIcon: {
+    width: 44, height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(232,17,45,0.12)', borderWidth: 1, borderColor: 'rgba(232,17,45,0.28)',
+  },
+  evolutionTitle: { color: '#FFFFFF', fontFamily: F.bodyB, fontSize: 15 },
+  evolutionSub: { color: '#8E8E93', fontFamily: F.body, fontSize: 12, marginTop: 2 },
   listCard: {
     backgroundColor: '#141519', borderWidth: 1, borderColor: '#2A2B30',
     borderRadius: 12, paddingHorizontal: 12,

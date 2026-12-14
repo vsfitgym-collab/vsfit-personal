@@ -10,6 +10,24 @@ const sb = () => {
   return supabase;
 };
 
+/**
+ * O PostgREST devolve PGRST204 quando uma coluna nova ainda não existe.
+ * Nesse caso o app regrava apenas os campos legados, para continuar
+ * funcionando antes da migração de evolução ser aplicada.
+ */
+function isMissingEvolutionColumn(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === 'PGRST204' || error.code === '42703') return true;
+  const message = error.message ?? '';
+  return /schema cache/i.test(message)
+    || /column [^\s]+(?: of [^\s]+)? does not exist/i.test(message)
+    || /could not find the '[^']+' column/i.test(message);
+}
+
+const MIGRATION_HINT = 'O banco de dados ainda não tem os campos da avaliação física completa. '
+  + 'Aplique a migração supabase/migrations/20261214000000_evolution_module.sql no Supabase '
+  + 'e registre novamente — nenhum dado foi salvo.';
+
 async function coachId(): Promise<string> {
   const { data } = await sb().auth.getUser();
   if (!data.user) throw new Error('Sessão expirada — entre novamente.');
@@ -58,14 +76,31 @@ const rowToSession = (r: any): Session => {
     partial: !!r.partial, logs,
   };
 };
+const num = (value: unknown) => (value == null ? null : Number(value));
+const str = (value: unknown) => (typeof value === 'string' && value.trim() ? value : null);
+
 const rowToProgressMeasurement = (r: any): ProgressMeasurement => ({
   id: r.id,
   studentId: r.student_id,
   measuredOn: r.measured_on,
-  weightKg: r.weight_kg == null ? null : Number(r.weight_kg),
-  waistCm: r.waist_cm == null ? null : Number(r.waist_cm),
-  hipCm: r.hip_cm == null ? null : Number(r.hip_cm),
-  targetWeightKg: r.target_weight_kg == null ? null : Number(r.target_weight_kg),
+  weightKg: num(r.weight_kg),
+  waistCm: num(r.waist_cm),
+  hipCm: num(r.hip_cm),
+  targetWeightKg: num(r.target_weight_kg),
+  heightCm: num(r.height_cm),
+  bodyFatPct: num(r.body_fat_pct),
+  abdomenCm: num(r.abdomen_cm),
+  chestCm: num(r.chest_cm),
+  armRightCm: num(r.arm_right_cm),
+  armLeftCm: num(r.arm_left_cm),
+  forearmRightCm: num(r.forearm_right_cm),
+  forearmLeftCm: num(r.forearm_left_cm),
+  thighRightCm: num(r.thigh_right_cm),
+  thighLeftCm: num(r.thigh_left_cm),
+  calfRightCm: num(r.calf_right_cm),
+  calfLeftCm: num(r.calf_left_cm),
+  notes: str(r.notes),
+  recommendations: str(r.recommendations),
 });
 const rowToProgressPhoto = (r: any, imageUrl: string): ProgressPhoto => ({
   id: r.id,
@@ -73,6 +108,12 @@ const rowToProgressPhoto = (r: any, imageUrl: string): ProgressPhoto => ({
   measuredOn: r.measured_on,
   storagePath: r.storage_path,
   imageUrl,
+  pose: r.pose === 'front' || r.pose === 'side' || r.pose === 'back' ? r.pose : 'free',
+  notes: str(r.notes),
+  assessmentId: r.assessment_id ?? null,
+  approvalStatus: r.approval_status === 'pending' || r.approval_status === 'rejected'
+    ? r.approval_status
+    : 'approved',
 });
 
 async function signProgressPhotos(rows: any[]): Promise<ProgressPhoto[]> {
@@ -446,7 +487,7 @@ export const remoteRepo: Repo = {
   },
 
   async addProgressMeasurement(m: ProgressMeasurement) {
-    const { error } = await sb().from('progress_measurements').insert({
+    const legacyRow = {
       id: m.id,
       student_id: m.studentId,
       measured_on: m.measuredOn,
@@ -454,8 +495,49 @@ export const remoteRepo: Repo = {
       waist_cm: m.waistCm,
       hip_cm: m.hipCm,
       target_weight_kg: m.targetWeightKg,
-    });
-    if (error) throw error;
+    };
+    const extendedRow = {
+      ...legacyRow,
+      height_cm: m.heightCm ?? null,
+      body_fat_pct: m.bodyFatPct ?? null,
+      abdomen_cm: m.abdomenCm ?? null,
+      chest_cm: m.chestCm ?? null,
+      arm_right_cm: m.armRightCm ?? null,
+      arm_left_cm: m.armLeftCm ?? null,
+      forearm_right_cm: m.forearmRightCm ?? null,
+      forearm_left_cm: m.forearmLeftCm ?? null,
+      thigh_right_cm: m.thighRightCm ?? null,
+      thigh_left_cm: m.thighLeftCm ?? null,
+      calf_right_cm: m.calfRightCm ?? null,
+      calf_left_cm: m.calfLeftCm ?? null,
+      notes: m.notes ?? null,
+      recommendations: m.recommendations ?? null,
+    };
+
+    const hasExtendedValues = [
+      m.heightCm, m.bodyFatPct, m.abdomenCm, m.chestCm,
+      m.armRightCm, m.armLeftCm, m.forearmRightCm, m.forearmLeftCm,
+      m.thighRightCm, m.thighLeftCm, m.calfRightCm, m.calfLeftCm,
+    ].some((value) => value != null)
+      || !!m.notes?.trim() || !!m.recommendations?.trim();
+
+    const { error } = await sb().from('progress_measurements').insert(extendedRow);
+    if (!error) return { partial: false };
+
+    if (!isMissingEvolutionColumn(error)) {
+      if (error.code === '23514' && hasExtendedValues) {
+        throw new Error(MIGRATION_HINT);
+      }
+      throw error;
+    }
+
+    // Sem as colunas novas, os campos completos não têm onde ser gravados.
+    // Nunca descartar dados digitados em silêncio: orienta aplicar a migração.
+    if (hasExtendedValues) throw new Error(MIGRATION_HINT);
+
+    const { error: legacyError } = await sb().from('progress_measurements').insert(legacyRow);
+    if (legacyError) throw legacyError;
+    return { partial: true };
   },
 
   async addProgressPhoto(photo: ProgressPhoto, localUri: string, mimeType: string) {
@@ -486,16 +568,37 @@ export const remoteRepo: Repo = {
       measured_on: photo.measuredOn,
       storage_path: storagePath,
       recorded_by: cid,
+      pose: photo.pose ?? 'free',
+      notes: photo.notes ?? null,
+      assessment_id: photo.assessmentId ?? null,
+      approval_status: photo.approvalStatus ?? 'approved',
     });
-    if (insertError) {
+
+    let partial = false;
+    let finalInsertError = insertError;
+    if (insertError && isMissingEvolutionColumn(insertError)) {
+      // Banco ainda sem a migração de evolução: preserva a foto com os
+      // campos legados em vez de perder o arquivo enviado.
+      const { error: legacyError } = await sb().from('progress_photos').insert({
+        id: photo.id,
+        student_id: photo.studentId,
+        measured_on: photo.measuredOn,
+        storage_path: storagePath,
+        recorded_by: cid,
+      });
+      finalInsertError = legacyError;
+      partial = !legacyError;
+    }
+
+    if (finalInsertError) {
       const { error: cleanupError } = await sb().storage.from('progress-photos').remove([storagePath]);
       if (cleanupError) {
-        throw new Error(`Não foi possível registrar a foto (${insertError.message}) nem remover o arquivo enviado (${cleanupError.message}).`);
+        throw new Error(`Não foi possível registrar a foto (${finalInsertError.message}) nem remover o arquivo enviado (${cleanupError.message}).`);
       }
-      if (insertError.message.toLowerCase().includes('row-level security')) {
-        throw new Error(`O arquivo foi enviado, mas a tabela progress_photos bloqueou o registro pela policy do banco: ${insertError.message}. Execute novamente o schema.sql atualizado.`);
+      if (finalInsertError.message.toLowerCase().includes('row-level security')) {
+        throw new Error(`O arquivo foi enviado, mas a tabela progress_photos bloqueou o registro pela policy do banco: ${finalInsertError.message}. Execute novamente o schema.sql atualizado.`);
       }
-      throw insertError;
+      throw finalInsertError;
     }
 
     const { data: signed, error: signedError } = await sb().storage
@@ -509,7 +612,20 @@ export const remoteRepo: Repo = {
       }
       throw signedError;
     }
-    return { ...photo, storagePath, imageUrl: signed.signedUrl };
+    return {
+      photo: {
+        ...photo,
+        storagePath,
+        imageUrl: signed.signedUrl,
+        // Em modo parcial a pose/observação não foram gravadas: não exibir
+        // como persistidas, para não prometer algo que o banco não tem.
+        pose: partial ? 'free' : photo.pose ?? 'free',
+        notes: partial ? null : photo.notes ?? null,
+        assessmentId: partial ? null : photo.assessmentId ?? null,
+        approvalStatus: photo.approvalStatus ?? 'approved',
+      },
+      partial,
+    };
   },
 
   async removeProgressPhoto(photo: ProgressPhoto) {
@@ -517,6 +633,13 @@ export const remoteRepo: Repo = {
     if (rowError) throw rowError;
     const { error: storageError } = await sb().storage.from('progress-photos').remove([photo.storagePath]);
     if (storageError) throw storageError;
+  },
+
+  async setProgressPhotoApproval(photoId, status) {
+    const { error } = await sb().from('progress_photos')
+      .update({ approval_status: status })
+      .eq('id', photoId);
+    if (error) throw error;
   },
 
   async saveAvatar(profileId, localUri, _mimeType) {

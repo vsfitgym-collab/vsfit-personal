@@ -2,11 +2,16 @@
 import { StyleProp, ViewStyle } from 'react-native';
 import { LinearGradient as ExpoLinearGradient } from 'expo-linear-gradient';
 
-export function LinearGradient({ colors, style, start = { x: 0, y: 0 }, end = { x: 1, y: 1 } }: {
+export function LinearGradient({ colors, style, start = { x: 0, y: 0 }, end = { x: 1, y: 1 }, children }: {
   colors: readonly string[];
   style?: StyleProp<ViewStyle>;
   start?: { x: number; y: number };
   end?: { x: number; y: number };
+  children?: React.ReactNode;
 }) {
-  return <ExpoLinearGradient colors={colors as string[]} start={start} end={end} style={style} />;
+  return (
+    <ExpoLinearGradient colors={colors as string[]} start={start} end={end} style={style}>
+      {children}
+    </ExpoLinearGradient>
+  );
 }

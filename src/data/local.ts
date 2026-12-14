@@ -83,20 +83,35 @@ export const localRepo: Repo = {
     await persist();
   },
   async addSession(s) { mem.sessions.unshift(s); await persist(); },
-  async addProgressMeasurement(m) { mem.progressMeasurements.unshift(m); await persist(); },
+  async addProgressMeasurement(m) {
+    mem.progressMeasurements.unshift(m);
+    await persist();
+    return { partial: false };
+  },
   async addProgressPhoto(photo, localUri, mimeType) {
     if (!FileSystem.documentDirectory) throw new Error('O armazenamento local de fotos não está disponível.');
     const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
     const destination = `${FileSystem.documentDirectory}progress-${photo.id}.${extension}`;
     await FileSystem.copyAsync({ from: localUri, to: destination });
-    const saved = { ...photo, storagePath: destination, imageUrl: destination };
+    const saved = {
+      ...photo,
+      storagePath: destination,
+      imageUrl: destination,
+      pose: photo.pose ?? 'free' as const,
+      approvalStatus: photo.approvalStatus ?? 'approved' as const,
+    };
     mem.progressPhotos.unshift(saved);
     await persist();
-    return saved;
+    return { photo: saved, partial: false };
   },
   async removeProgressPhoto(photo) {
     if (photo.storagePath) await FileSystem.deleteAsync(photo.storagePath, { idempotent: true });
     mem.progressPhotos = mem.progressPhotos.filter((item) => item.id !== photo.id);
+    await persist();
+  },
+  async setProgressPhotoApproval(photoId, status) {
+    mem.progressPhotos = mem.progressPhotos.map((item) =>
+      item.id === photoId ? { ...item, approvalStatus: status } : item);
     await persist();
   },
   async saveAvatar(_profileId, localUri, mimeType) {
