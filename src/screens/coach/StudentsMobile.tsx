@@ -443,6 +443,7 @@ export default function Students() {
                         variant={atLimit ? 'secondary' : 'solid'}
                         size="sm"
                         onPress={openAddStudent}
+                        style={{ alignSelf: 'center', alignItems: 'center', justifyContent: 'center' }}
                       />
                     }
                   />
