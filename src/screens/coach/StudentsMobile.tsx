@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions,
+  Image, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -587,7 +587,16 @@ function StudentCard({
         >
           <Row gap={12} style={cs.top}>
             <View style={cs.avatar}>
-              <Text style={cs.avatarText}>{initials(student.name)}</Text>
+              {student.avatarUrl ? (
+                <Image
+                  source={{ uri: student.avatarUrl }}
+                  style={cs.avatarImage}
+                  resizeMode="cover"
+                  accessibilityLabel={`Foto de perfil de ${student.name}`}
+                />
+              ) : (
+                <Text style={cs.avatarText}>{initials(student.name)}</Text>
+              )}
             </View>
             <View style={cs.identity}>
               <Text style={cs.name} numberOfLines={1}>{student.name}</Text>
@@ -830,7 +839,9 @@ const cs = StyleSheet.create({
     backgroundColor: WEB.border,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  avatarImage: { width: 48, height: 48, borderRadius: 24 },
   avatarText: { color: WEB.text, fontFamily: F.disp, fontSize: 18, fontWeight: '700' },
   identity: { flex: 1, minWidth: 0 },
   name: { color: WEB.text, fontFamily: F.bodyB, fontSize: 18, fontWeight: '700' },
