@@ -316,7 +316,7 @@ export default function Progress() {
             style={{
               marginTop: 13,
               flexWrap: 'wrap',
-              justifyContent: isDesktop ? 'flex-start' : 'center',
+              justifyContent: 'center',
             }}
           >
             <Btn
@@ -325,7 +325,7 @@ export default function Progress() {
               variant="orange"
               size="sm"
               onPress={() => setAssessmentOpen(true)}
-              style={{ flexGrow: isDesktop ? 1 : 0 }}
+              style={{ flexGrow: 0 }}
             />
             <Btn
               label="Adicionar foto"
@@ -333,7 +333,7 @@ export default function Progress() {
               variant="secondary"
               size="sm"
               onPress={() => setPhotoUploadOpen(true)}
-              style={{ flexGrow: isDesktop ? 1 : 0 }}
+              style={{ flexGrow: 0 }}
             />
           </Row>
         )}
