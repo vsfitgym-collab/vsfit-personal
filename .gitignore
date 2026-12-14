@@ -12,6 +12,9 @@ dist/
 .tmp-*/
 .vercel/
 
+# APK gerado localmente (grande demais para o GitHub; use EAS/releases)
+*.apk
+
 # Projeto separado da landing page (repositorio proprio)
 vsfit-landing/
 
