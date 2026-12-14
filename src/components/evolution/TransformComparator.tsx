@@ -148,6 +148,7 @@ const st = StyleSheet.create({
     top: 0,
     bottom: 0,
     overflow: 'hidden',
+    backgroundColor: '#0B0C10',
   },
   dragArea: {
     position: 'absolute',
