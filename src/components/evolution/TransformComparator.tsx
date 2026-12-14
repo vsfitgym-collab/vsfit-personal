@@ -102,10 +102,6 @@ export function TransformComparator({
         {width > 0 && (
           <View style={[st.dragArea, { left: dividerX - 30 }]} {...pan.panHandlers}>
             <View style={st.dividerLine} />
-            <View style={st.handle}>
-              <Ionicons name="chevron-back" size={15} color={C.bg} />
-              <Ionicons name="chevron-forward" size={15} color={C.bg} />
-            </View>
           </View>
         )}
       </View>
@@ -165,20 +161,6 @@ const st = StyleSheet.create({
     width: 2,
     backgroundColor: '#FFFFFF',
     opacity: 0.9,
-  },
-  handle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 6,
   },
   tag: {
     position: 'absolute',
