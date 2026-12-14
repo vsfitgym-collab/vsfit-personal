@@ -120,14 +120,24 @@ async function signProgressPhotos(rows: any[]): Promise<ProgressPhoto[]> {
   if (!rows.length) return [];
   const { data, error } = await sb().storage.from('progress-photos')
     .createSignedUrls(rows.map((row) => row.storage_path), 60 * 60 * 24);
-  if (error) throw error;
-  return rows.map((row, index) => {
-    const signed = data[index];
+  // Uma foto com arquivo removido ou sem permissão não pode derrubar o login
+  // inteiro. As demais continuam disponíveis; o registro segue no banco.
+  if (error) {
+    console.warn('Não foi possível gerar links das fotos de evolução:', error.message);
+    return [];
+  }
+  const rowsByPath = new Map(rows.map((row) => [row.storage_path, row]));
+  const photos: ProgressPhoto[] = [];
+  for (const signed of data ?? []) {
+    const row = rowsByPath.get(signed.path);
+    if (!row) continue;
     if (signed.error || !signed.signedUrl) {
-      throw new Error(signed.error ?? 'Não foi possível gerar um link seguro para uma foto de evolução.');
+      console.warn(`Foto de evolução indisponível (${signed.path}):`, signed.error ?? 'sem URL assinada');
+      continue;
     }
-    return rowToProgressPhoto(row, signed.signedUrl);
-  });
+    photos.push(rowToProgressPhoto(row, signed.signedUrl));
+  }
+  return photos;
 }
 
 function messageKind(mimeType: string): NonNullable<Message['attachment']>['kind'] {

@@ -247,7 +247,7 @@ create policy "fotos evolucao privadas" on storage.objects for select
     and (
       exists (
         select 1 from public.students st
-        where st.id::text = (storage.foldername(name))[1]
+        where st.id::text = (storage.foldername(storage.objects.name))[1]
           and st.coach_id = auth.uid()
       )
       or exists (
@@ -267,7 +267,7 @@ create policy "upload fotos evolucao" on storage.objects for insert
     bucket_id = 'progress-photos'
     and exists (
       select 1 from public.students st
-      where st.id::text = (storage.foldername(name))[1]
+      where st.id::text = (storage.foldername(storage.objects.name))[1]
         and st.coach_id = auth.uid()
     )
   );
@@ -278,7 +278,7 @@ create policy "excluir fotos evolucao" on storage.objects for delete
     bucket_id = 'progress-photos'
     and exists (
       select 1 from public.students st
-      where st.id::text = (storage.foldername(name))[1]
+      where st.id::text = (storage.foldername(storage.objects.name))[1]
         and st.coach_id = auth.uid()
     )
   );
