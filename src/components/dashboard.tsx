@@ -6,6 +6,7 @@ import { alpha, F } from '../theme';
 import { useBrandTheme } from '../hooks/useBrandTheme';
 import type { AttentionEntry } from '../domain/attention';
 import type { Message, Student } from '../domain/types';
+import { attachmentSummary } from '../domain/messages';
 import { Avatar } from './ui';
 
 /** Paleta das telas web (Figma) — compartilhada entre Dashboard e Alunos. */
@@ -51,12 +52,15 @@ export function MetricCard({ label, value, hint, tone = 'default', compact, dens
       centered && dense && s.metricCardCenteredDense,
       style,
     ]}>
-      <Text style={[
-        s.metricLabel,
-        dense && s.metricLabelDense,
-        centered && s.metricLabelCentered,
-        centered && dense && s.metricLabelCenteredDense,
-      ]}>
+      <Text
+        style={[
+          s.metricLabel,
+          dense && s.metricLabelDense,
+          centered && s.metricLabelCentered,
+          centered && dense && s.metricLabelCenteredDense,
+        ]}
+        numberOfLines={centered ? 2 : undefined}
+      >
         {label}
       </Text>
       <Text
@@ -84,6 +88,7 @@ export interface ConsistencyDay {
   label: string;
   pct: number;
   isToday: boolean;
+  isFuture?: boolean;
 }
 
 export function ConsistencyChart({ days, average, compact }: {
@@ -104,7 +109,8 @@ export function ConsistencyChart({ days, average, compact }: {
       y: plotBottom - (pct / 100) * (plotBottom - plotTop),
     };
   });
-  const linePath = points
+  const measuredPoints = points.filter((point) => !point.day.isFuture);
+  const linePath = measuredPoints
     .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
     .join(' ');
 
@@ -113,11 +119,11 @@ export function ConsistencyChart({ days, average, compact }: {
       <View style={s.cardHead}>
         <View style={s.cardHeadCopy}>
           <Text style={s.cardTitle}>Consistência que vira resultado</Text>
-          <Text style={s.cardSub}>Adesão média dos alunos · semana atual</Text>
+          <Text style={s.cardSub}>Alunos que treinaram a cada dia · semana atual</Text>
         </View>
         <View style={s.averageBlock}>
           <Text style={s.averageValue}>{average}%</Text>
-          <Text style={s.averageLabel}>média no período</Text>
+          <Text style={s.averageLabel}>média da semana</Text>
         </View>
       </View>
 
@@ -151,15 +157,17 @@ export function ConsistencyChart({ days, average, compact }: {
               />
             ) : null}
             {points.map(({ day, x, y }, index) => (
-              <Circle
-                key={`${day.label}-${index}`}
-                cx={x}
-                cy={y}
-                r={day.isToday ? 5 : 4}
-                fill={day.isToday ? primary : D.card}
-                stroke={primary}
-                strokeWidth={2}
-              />
+              day.isFuture ? null : (
+                <Circle
+                  key={`${day.label}-${index}`}
+                  cx={x}
+                  cy={y}
+                  r={day.isToday ? 5 : 4}
+                  fill={day.isToday ? primary : D.card}
+                  stroke={primary}
+                  strokeWidth={2}
+                />
+              )
             ))}
           </Svg>
           <View pointerEvents="none" style={s.chartPointLabels}>
@@ -168,12 +176,13 @@ export function ConsistencyChart({ days, average, compact }: {
                 <Text
                   style={[
                     s.chartPct,
+                    day.isFuture && s.chartPctFuture,
                     day.isToday && s.chartPctToday,
                     day.isToday && { color: primary },
-                    { top: y < 24 ? y + 8 : y - 22 },
+                    { top: day.isFuture ? plotBottom - 10 : y < 24 ? y + 8 : y - 22 },
                   ]}
                 >
-                  {day.pct}%
+                  {day.isFuture ? '—' : `${day.pct}%`}
                 </Text>
               </View>
             ))}
@@ -288,7 +297,7 @@ export function AttentionList({ entries, total, compact, dense, hideEmptyIcon, o
             <Text style={s.attentionNumber}>{String(index + 1).padStart(2, '0')}</Text>
             <View style={s.attentionCopy}>
               <Text style={s.attentionItemTitle} numberOfLines={1}>{entry.studentName}</Text>
-              <Text style={s.attentionMeta} numberOfLines={1}>{entry.meta}</Text>
+              <Text style={s.attentionMeta} numberOfLines={2}>{entry.meta}</Text>
             </View>
             <Text style={[s.reviewLink, { color: primary }]}>Ver aluno →</Text>
           </Pressable>
@@ -318,7 +327,7 @@ export function CoachChatCard({ compact, student, latestMessage, unreadCount, on
   const preview = messageText
     ? `${latestMessage?.senderRole === 'coach' ? 'Você: ' : ''}${messageText}`
     : latestMessage?.attachment
-      ? `📎 ${latestMessage.attachment.name}`
+      ? `${latestMessage.senderRole === 'coach' ? 'Você: ' : ''}${attachmentSummary(latestMessage.attachment)}`
       : student
         ? 'Dúvidas sobre treino, carga ou evolução? Converse diretamente.'
         : 'Adicione um aluno para começar a conversar.';
@@ -413,14 +422,14 @@ const s = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 12,
   },
-  metricCardCenteredDense: { minHeight: 70, paddingHorizontal: 4, paddingVertical: 6 },
+  metricCardCenteredDense: { minHeight: 78, paddingHorizontal: 4, paddingVertical: 7 },
   metricLabel: {
     color: D.muted,
     fontFamily: F.bodyM,
     fontSize: 12.5,
   },
   metricLabelCentered: { textAlign: 'center', lineHeight: 15 },
-  metricLabelCenteredDense: { fontSize: 12, lineHeight: 14 },
+  metricLabelCenteredDense: { fontSize: 11, lineHeight: 13, textAlign: 'center' },
   metricValue: {
     color: D.text,
     fontFamily: F.disp,
@@ -484,6 +493,7 @@ const s = StyleSheet.create({
     fontSize: 11.5,
   },
   chartPctToday: { color: D.redSoft, fontFamily: F.bodyS },
+  chartPctFuture: { color: D.dim },
   chartLabels: { flexDirection: 'row', marginTop: 6 },
   chartLabel: {
     flex: 1,
@@ -588,12 +598,14 @@ const s = StyleSheet.create({
     color: D.muted,
     fontFamily: F.body,
     fontSize: 12,
+    lineHeight: 16,
     marginTop: 3,
   },
   reviewLink: {
     color: D.red,
     fontFamily: F.bodyS,
     fontSize: 12.5,
+    flexShrink: 0,
   },
 
   /* Chat ------------------------------------------------------------------ */

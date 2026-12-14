@@ -12,7 +12,6 @@ import {
   AttentionList,
   CoachChatCard,
   ConsistencyChart,
-  ConsistencyDay,
   MetricCard,
   TodaySchedule,
   WEB,
@@ -20,9 +19,14 @@ import {
 import { useApp, last7 } from '../../state/appStore';
 import { Message, WORKOUT_DAYS } from '../../domain/types';
 import { buildAttentionEntries } from '../../domain/attention';
+import {
+  averageAdherence,
+  averageConsistency,
+  buildWeekConsistency,
+  type ConsistencyPoint,
+} from '../../domain/dashboardMetrics';
 import { isUnlimitedStudents, SUBSCRIPTION_LIMITS } from '../../domain/subscriptions';
 
-const WEEK_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 const MONTH_FULL = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
@@ -33,12 +37,6 @@ function fullDate() {
   const date = new Date();
   const weekday = date.toLocaleDateString('pt-BR', { weekday: 'long' });
   return `${weekday}, ${date.getDate()} de ${MONTH_FULL[date.getMonth()]} de ${date.getFullYear()}`.toUpperCase();
-}
-
-function dateKey(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 function plural(count: number, singular: string, pluralForm: string) {
@@ -52,45 +50,19 @@ export default function DashboardWeb() {
   const { primary } = useBrandTheme();
 
   const activeStudents = students.filter((student) => student.status === 'ativo');
-  const activeIds = new Set(activeStudents.map((student) => student.id));
   const active = activeStudents.length;
   const weekTotal = last7(sessions).reduce((total, day) => total + day.n, 0);
 
-  const withAdherence = students.filter((student) => student.adherence != null);
-  const adherence = withAdherence.length
-    ? Math.round(
-        withAdherence.reduce((total, student) => total + (student.adherence ?? 0), 0)
-          / withAdherence.length,
-      )
-    : 0;
-
-  const consistency = React.useMemo<ConsistencyDay[]>(() => {
-    return Array.from({ length: 7 }, (_, index) => {
-      const offset = 6 - index;
-      const end = new Date();
-      end.setDate(end.getDate() - offset);
-      const start = new Date();
-      start.setDate(start.getDate() - offset - 6);
-      const startKey = dateKey(start);
-      const endKey = dateKey(end);
-      const trained = new Set(
-        sessions
-          .filter((session) =>
-            activeIds.has(session.studentId)
-            && session.date >= startKey
-            && session.date <= endKey)
-          .map((session) => session.studentId),
-      );
-      return {
-        label: WEEK_SHORT[end.getDay()],
-        pct: active ? Math.round((trained.size / active) * 100) : 0,
-        isToday: offset === 0,
-      };
-    });
-  }, [students, sessions, active]);
-  const consistencyAverage = Math.round(
-    consistency.reduce((total, day) => total + day.pct, 0) / consistency.length,
+  const adherence = React.useMemo(
+    () => averageAdherence(students, sessions, workouts, programs),
+    [students, sessions, workouts, programs],
   );
+
+  const consistency = React.useMemo<ConsistencyPoint[]>(
+    () => buildWeekConsistency(students, sessions),
+    [students, sessions],
+  );
+  const consistencyAverage = averageConsistency(consistency);
 
   const todayDayIndex = (new Date().getDay() + 6) % 7;
   const todayDayValue = WORKOUT_DAYS[todayDayIndex]?.value;
@@ -224,9 +196,9 @@ export default function DashboardWeb() {
                 style={styles.metricCard}
               />
               <MetricCard
-                label="Adesão média"
+                label="Adesão 30d"
                 value={`${adherence}%`}
-                hint="Consistência dos seus alunos"
+                hint="Treinos concluídos nos últimos 30 dias"
                 tone="green"
                 compact={width < 768}
                 style={styles.metricCard}

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../components/ui';
 import { useApp } from '../state/appStore';
 import { Message, Student } from '../domain/types';
+import { attachmentSummary } from '../domain/messages';
 import { F } from '../theme';
 import { usePresence } from '../state/presenceStore';
 
@@ -42,7 +43,9 @@ const timeLabel = (timestamp: number) => {
 function preview(message?: Message) {
   if (!message) return 'Comece uma conversa';
   if (message.text) return `${message.senderRole === 'coach' ? 'Você: ' : ''}${message.text}`;
-  return message.attachment ? `📎 ${message.attachment.name}` : '';
+  return message.attachment
+    ? `${message.senderRole === 'coach' ? 'Você: ' : ''}${attachmentSummary(message.attachment)}`
+    : '';
 }
 
 export default function Messages() {

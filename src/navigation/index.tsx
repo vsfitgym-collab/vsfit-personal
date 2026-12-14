@@ -4,7 +4,8 @@ import { CommonActions, NavigationContainer, DefaultTheme, useNavigationState } 
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '../theme';
 import { useBrandTheme } from '../hooks/useBrandTheme';
 import { useApp } from '../state/appStore';
@@ -232,13 +233,16 @@ interface TabRoute {
 
 function Tabs({ routes }: { routes: TabRoute[] }) {
   const isDesktop = useIsDesktop();
+  const insets = useSafeAreaInsets();
   const { primary } = useBrandTheme();
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
         // No desktop a navegação passa a ser a sidebar lateral.
-        tabBarStyle: isDesktop ? { display: 'none' } : ns.tabBar,
+        tabBarStyle: isDesktop
+          ? { display: 'none' }
+          : [ns.tabBar, { bottom: 20 + insets.bottom }],
         tabBarActiveTintColor: primary,
         tabBarInactiveTintColor: C.muted,
         tabBarLabelStyle: ns.tabBarLabel,
@@ -251,7 +255,17 @@ function Tabs({ routes }: { routes: TabRoute[] }) {
           name={r.name}
           component={r.component}
           options={{
-            tabBarLabel: r.label,
+            tabBarLabel: ({ color }) => (
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.72}
+                maxFontSizeMultiplier={1.1}
+                style={[ns.tabBarLabel, { color }]}
+              >
+                {r.label}
+              </Text>
+            ),
             tabBarIcon: ({ color }) => <Ionicons name={r.icon} size={24} color={color} />,
           }}
         />

@@ -11,6 +11,7 @@ import { useExec } from '../state/execStore';
 import { GOALS, TECHS, TECH_KEYS, allExercises, estMinutes, exById, flowText, fmtDate, fmtKg, fmtVol, mmss, newItem, setExerciseCatalog, timeAgo, todayKey } from '../domain/library';
 import { getExerciseGroups } from '../domain/exerciseGroups';
 import { Student, Technique, WORKOUT_DAYS } from '../domain/types';
+import { attachmentSummary } from '../domain/messages';
 import { Avatar, Btn, Card, Chip, Empty, Field, IconBtn, Input, Kicker, OptionSheet, Row, Select, Spacer, TechBadge, TechSig } from '../components/ui';
 import { DemoPlayer } from '../components/DemoPlayer';
 import { TempoStrip } from '../components/TempoStrip';
@@ -1036,7 +1037,7 @@ function NotificationCenter() {
       icon: 'chatbubble-ellipses-outline' as const,
       color: C.info,
       title: studentName(message.studentId),
-      sub: message.text || (message.attachment ? `📎 ${message.attachment.name}` : 'Nova mensagem'),
+      sub: message.text || (message.attachment ? attachmentSummary(message.attachment) : 'Nova mensagem'),
       ts: message.ts,
       studentId: message.studentId,
       screen: 'ChatRoom' as const,

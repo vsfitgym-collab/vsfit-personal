@@ -2,12 +2,18 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { F } from '../../theme';
 import { useBrandTheme } from '../../hooks/useBrandTheme';
 import { useApp, last7 } from '../../state/appStore';
 import { Message, WORKOUT_DAYS } from '../../domain/types';
 import { buildAttentionEntries, type AttentionEntry } from '../../domain/attention';
+import {
+  averageAdherence,
+  averageConsistency,
+  buildWeekConsistency,
+  type ConsistencyPoint,
+} from '../../domain/dashboardMetrics';
 import { Screen } from '../../components/ui';
 import { LinearGradient } from '../../components/LinearGradient';
 import { RightAlignedCoverImage } from '../../components/RightAlignedCoverImage';
@@ -23,7 +29,6 @@ import {
 } from '../../components/dashboard';
 
 const WEEK_FULL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const WEEK_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 const MONTH_FULL = [
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
@@ -42,12 +47,6 @@ function greetingForHour(hour: number) {
   if (hour < 5 || hour >= 18) return 'Boa noite';
   if (hour < 12) return 'Bom dia';
   return 'Boa tarde';
-}
-
-function dateKey(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 function AndroidTodaySchedule({
@@ -121,7 +120,7 @@ function AndroidAttentionList({
             <Text style={ss.attentionIndex}>{String(index + 1).padStart(2, '0')}</Text>
             <View style={ss.attentionCopy}>
               <Text style={ss.attentionStudent} numberOfLines={1}>{entry.studentName}</Text>
-              <Text style={ss.attentionMeta} numberOfLines={1}>{entry.meta}</Text>
+              <Text style={ss.attentionMeta} numberOfLines={2}>{entry.meta}</Text>
             </View>
             <Text style={[ss.attentionAction, { color: primary }]}>Ver aluno →</Text>
           </Pressable>
@@ -139,7 +138,7 @@ function AndroidAttentionList({
 function AndroidConsistencyBars({
   days, average,
 }: {
-  days: { label: string; pct: number; isToday: boolean }[];
+  days: ConsistencyPoint[];
   average: number;
 }) {
   const { primary } = useBrandTheme();
@@ -148,27 +147,31 @@ function AndroidConsistencyBars({
       <View style={ss.chartHead}>
         <View style={ss.chartHeadCopy}>
           <Text style={ss.nativeCardTitle}>Consistência que vira resultado</Text>
-          <Text style={ss.nativeCardSub}>Adesão média dos alunos · semana atual</Text>
+          <Text style={ss.nativeCardSub}>Alunos que treinaram a cada dia · semana atual</Text>
         </View>
         <View>
           <Text style={ss.chartAverage}>{average}%</Text>
-          <Text style={ss.chartAverageLabel}>média no período</Text>
+          <Text style={ss.chartAverageLabel}>média da semana</Text>
         </View>
       </View>
       <View style={ss.barsRow}>
         {days.map((day, index) => {
           const pct = Math.max(0, Math.min(100, day.pct));
-          const height = Math.max(6, Math.round((pct / 100) * 74));
+          const height = day.isFuture ? 0 : Math.max(6, Math.round((pct / 100) * 74));
           return (
             <View
               key={`${day.label}-${index}`}
               style={ss.barColumn}
-              accessibilityLabel={`${day.label}: ${pct}%`}
+              accessibilityLabel={day.isFuture ? `${day.label}: ainda não aconteceu` : `${day.label}: ${pct}%`}
             >
               <View style={ss.barTrack}>
-                <View style={[ss.barFill, { height }, day.isToday && { backgroundColor: primary }]} />
+                {!day.isFuture && (
+                  <View style={[ss.barFill, { height }, day.isToday && { backgroundColor: primary }]} />
+                )}
               </View>
-              <Text style={ss.barPct}>{pct}%</Text>
+              <Text style={[ss.barPct, day.isFuture && ss.barPctFuture]}>
+                {day.isFuture ? '—' : `${pct}%`}
+              </Text>
               <Text style={[ss.barLabel, day.isToday && { color: primary }]} numberOfLines={1}>
                 {day.label}
               </Text>
@@ -183,6 +186,7 @@ function AndroidConsistencyBars({
 export default function Dashboard() {
   const nav = useNavigation<any>();
   const isDesktop = useIsDesktop();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { coach, students, workouts, sessions, programs, messages } = useApp();
   const { primary } = useBrandTheme();
@@ -194,37 +198,18 @@ export default function Dashboard() {
   const active = activeStudents.length;
   const weekTotal = last7(sessions).reduce((acc, day) => acc + day.n, 0);
 
-  const withAdherence = students.filter((student) => student.adherence != null);
-  const adherence = withAdherence.length
-    ? Math.round(withAdherence.reduce((acc, student) => acc + (student.adherence ?? 0), 0) / withAdherence.length)
-    : 0;
+  // Adesão média: treinos previstos concluídos nos últimos 30 dias.
+  const adherence = React.useMemo(
+    () => averageAdherence(students, sessions, workouts, programs),
+    [students, sessions, workouts, programs],
+  );
 
   // Consistência: % de alunos ativos que treinaram em cada dia da semana atual.
-  const consistency = React.useMemo(() => {
-    const activeIds = new Set(students.filter((student) => student.status === 'ativo').map((student) => student.id));
-    const activeCount = activeIds.size;
-    const today = new Date();
-    const todayDay = today.getDay();
-    const startOfWeek = new Date(today);
-    startOfWeek.setDate(today.getDate() - todayDay);
-
-    return Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(startOfWeek);
-      date.setDate(startOfWeek.getDate() + index);
-      const key = dateKey(date);
-      const trained = new Set(
-        sessions
-          .filter((session) => activeIds.has(session.studentId) && session.date === key)
-          .map((session) => session.studentId),
-      );
-      return {
-        label: WEEK_SHORT[index],
-        pct: activeCount ? Math.round((trained.size / activeCount) * 100) : 0,
-        isToday: index === todayDay,
-      };
-    });
-  }, [students, sessions]);
-  const consistencyAverage = Math.round(consistency.reduce((acc, day) => acc + day.pct, 0) / consistency.length);
+  const consistency = React.useMemo<ConsistencyPoint[]>(
+    () => buildWeekConsistency(students, sessions),
+    [students, sessions],
+  );
+  const consistencyAverage = averageConsistency(consistency);
 
   // Agenda de hoje. Sem treinos programados para hoje, mostra os próximos da semana.
   const todayDayIndex = (new Date().getDay() + 6) % 7;
@@ -308,7 +293,7 @@ export default function Dashboard() {
         style={metricCardStyle}
       />
       <MetricCard
-        label="Treinos / semana"
+        label="Treinos/semana"
         value={String(weekTotal)}
         compact={compactMetrics}
         centered
@@ -316,7 +301,7 @@ export default function Dashboard() {
         style={metricCardStyle}
       />
       <MetricCard
-        label="Adesão média"
+        label="Adesão 30d"
         value={`${adherence}%`}
         tone="green"
         compact={compactMetrics}
@@ -364,7 +349,11 @@ export default function Dashboard() {
     <View style={ss.root}>
       <Screen pad={false}>
         <SafeAreaView style={ss.safeArea} edges={['top']}>
-          <View style={[ss.content, isDesktop && ss.contentDesktop]}>
+          <View style={[
+            ss.content,
+            isDesktop && ss.contentDesktop,
+            !isDesktop && { paddingBottom: (Platform.OS === 'android' ? 100 : 96) + insets.bottom },
+          ]}>
             {/* 1. Barra superior */}
             <Topbar current="Dashboard" />
 
@@ -590,8 +579,8 @@ const ss = StyleSheet.create({
   attentionIndex: { color: '#6B7280', fontFamily: F.bodyS, fontSize: 12, minWidth: 20 },
   attentionCopy: { flex: 1, minWidth: 0 },
   attentionStudent: { color: '#FFFFFF', fontFamily: F.bodyB, fontSize: 14 },
-  attentionMeta: { color: '#9CA3AF', fontFamily: F.body, fontSize: 12, marginTop: 3 },
-  attentionAction: { color: '#E11D48', fontFamily: F.bodyS, fontSize: 12.5 },
+  attentionMeta: { color: '#9CA3AF', fontFamily: F.body, fontSize: 12, lineHeight: 16, marginTop: 3 },
+  attentionAction: { color: '#E11D48', fontFamily: F.bodyS, fontSize: 12.5, flexShrink: 0 },
   rowPressed: { backgroundColor: 'rgba(255,255,255,0.04)' },
   nativeEmpty: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 18 },
   nativeEmptyText: { color: '#9CA3AF', fontFamily: F.body, fontSize: 12, textAlign: 'center', flexShrink: 1 },
@@ -605,6 +594,7 @@ const ss = StyleSheet.create({
   barFill: { width: '100%', borderRadius: 6, backgroundColor: '#262A33' },
   barToday: { backgroundColor: '#E11D48' },
   barPct: { color: '#9CA3AF', fontFamily: F.bodyS, fontSize: 10, marginTop: 5 },
+  barPctFuture: { color: '#4B5563' },
   barLabel: { color: '#6B7280', fontFamily: F.bodyS, fontSize: 9.5, marginTop: 3, textAlign: 'center' },
   barLabelToday: { color: '#E11D48' },
 });

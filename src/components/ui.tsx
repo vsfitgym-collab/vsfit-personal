@@ -552,12 +552,15 @@ export function Screen({ children, pad = true, padTop = S.lg, floatingTabs = fal
           paddingHorizontal: pad ? gutter : 0,
           paddingTop: pad ? (isDesktop ? Math.max(padTop, 24) : padTop) : 0,
           // Respeita o home indicator sem empurrar o conteudo para baixo do header global.
-          paddingBottom: Math.max(48, insets.bottom + 24),
+          // Telas sob o menu inferior flutuante ganham folga extra para o conteudo
+          // nunca ficar coberto durante a rolagem.
+          paddingBottom: floatingTabs
+            ? Math.max(96, insets.bottom + 96)
+            : Math.max(48, insets.bottom + 24),
           maxWidth: isDesktop ? 1400 : 1100,
           width: '100%',
           alignSelf: 'center',
         },
-        floatingTabs && st.floatingTabBottom,
       ]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"

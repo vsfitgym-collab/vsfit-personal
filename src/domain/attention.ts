@@ -97,8 +97,8 @@ export function buildAttentionEntries(
       const daysSinceOldest = Math.floor((today.getTime() - oldestMissedAt) / DAY_MS);
       const missedCount = missedDates.length;
       const workoutLabel = missedCount === 1
-        ? '1 treino previsto não realizado'
-        : `${missedCount} treinos previstos não realizados`;
+        ? '1 treino pendente'
+        : `${missedCount} treinos pendentes`;
 
       return [{
         id: student.id,
@@ -106,7 +106,7 @@ export function buildAttentionEntries(
         studentName: student.name,
         missedCount,
         oldestMissedAt,
-        meta: `${workoutLabel} nos últimos ${LOOKBACK_DAYS} dias · mais antigo há ${ageLabel(daysSinceOldest)}`,
+        meta: `${workoutLabel} em ${LOOKBACK_DAYS} dias · há ${ageLabel(daysSinceOldest)}`,
       }];
     });
 
