@@ -311,14 +311,21 @@ export default function Progress() {
         </Row>
 
         {role !== 'student' && (
-          <Row gap={8} style={{ marginTop: 13, flexWrap: 'wrap' }}>
+          <Row
+            gap={8}
+            style={{
+              marginTop: 13,
+              flexWrap: 'wrap',
+              justifyContent: isDesktop ? 'flex-start' : 'center',
+            }}
+          >
             <Btn
               label="Nova avaliação"
               icon="add"
               variant="orange"
               size="sm"
               onPress={() => setAssessmentOpen(true)}
-              style={{ flexGrow: 1 }}
+              style={{ flexGrow: isDesktop ? 1 : 0 }}
             />
             <Btn
               label="Adicionar foto"
@@ -326,7 +333,7 @@ export default function Progress() {
               variant="secondary"
               size="sm"
               onPress={() => setPhotoUploadOpen(true)}
-              style={{ flexGrow: 1 }}
+              style={{ flexGrow: isDesktop ? 1 : 0 }}
             />
           </Row>
         )}
