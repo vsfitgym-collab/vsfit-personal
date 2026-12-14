@@ -428,14 +428,14 @@ export function motivationFor(measurements: ProgressMeasurement[], photos: Progr
   if (waist && waist.delta < -0.5) {
     return {
       title: 'Você evoluiu!',
-      body: `Sua cintura variou ${formatSigned(waist.delta, 'cm')} desde ${dateLabel(waist.firstDate)}. Continue firme — sua dedicação traz resultados.`,
+      body: `Sua cintura reduziu ${formatNumber(Math.abs(waist.delta), 1)} cm desde ${dateLabel(waist.firstDate)}. Continue firme — sua dedicação traz resultados.`,
     };
   }
   const fat = summaryFor(sorted, metricByKey('bodyFatPct'));
   if (fat && fat.delta < -0.2) {
     return {
       title: 'Você evoluiu!',
-      body: `Seu percentual de gordura variou ${formatSigned(fat.delta, '%')} desde ${dateLabel(fat.firstDate)}. Continue firme — sua dedicação traz resultados.`,
+      body: `Seu percentual de gordura caiu ${formatNumber(Math.abs(fat.delta), 1)} pontos desde ${dateLabel(fat.firstDate)}. Continue firme — sua dedicação traz resultados.`,
     };
   }
   if (sorted.length || photos.length || sessions.length) {

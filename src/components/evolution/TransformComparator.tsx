@@ -18,10 +18,14 @@ export function TransformComparator({
   start,
   end,
   height,
+  startLabel = 'ANTES',
+  endLabel = 'DEPOIS',
 }: {
   start: ProgressPhoto;
   end: ProgressPhoto;
   height?: number;
+  startLabel?: string;
+  endLabel?: string;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const [width, setWidth] = React.useState(0);
@@ -82,14 +86,14 @@ export function TransformComparator({
 
         {!width || position > 0.22 ? (
           <View style={[st.tag, st.tagLeft]} pointerEvents="none">
-            <Text style={st.tagKicker}>ANTES</Text>
+            <Text style={st.tagKicker}>{startLabel}</Text>
             <Text style={st.tagDate} numberOfLines={1}>{dateFull(start.measuredOn)}</Text>
             <Text style={st.tagPose} numberOfLines={1}>{startPose.label}</Text>
           </View>
         ) : null}
         {!width || position < 0.78 ? (
           <View style={[st.tag, st.tagRight]} pointerEvents="none">
-            <Text style={st.tagKicker}>DEPOIS</Text>
+            <Text style={st.tagKicker}>{endLabel}</Text>
             <Text style={st.tagDate} numberOfLines={1}>{dateFull(end.measuredOn)}</Text>
             <Text style={st.tagPose} numberOfLines={1}>{endPose.label}</Text>
           </View>

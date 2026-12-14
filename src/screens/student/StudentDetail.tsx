@@ -277,22 +277,29 @@ export default function StudentDetail() {
   return (
     <Screen padTop={S.sm}>
       <Card style={ss.profileCard}>
-        <Row gap={10} style={ss.profileRow}>
+        <Row gap={9} style={ss.profileRow}>
           {st.avatarUrl ? (
             <Image key={st.avatarUrl} source={{ uri: st.avatarUrl }} style={ss.profileAvatarImage} resizeMode="cover" />
           ) : (
-            <Avatar name={st.name} id={st.id} size={44} />
+            <Avatar name={st.name} id={st.id} size={40} />
           )}
           <View style={ss.profileInfo}>
-            <Text style={T.h2} numberOfLines={1}>{st.name}</Text>
-            <Text style={[T.tiny, ss.profileSince]}>Desde {fmtSince(st.since)}</Text>
-            <Row gap={6} style={ss.profileChips}>
+            <Row gap={7} style={ss.profileNameRow}>
+              <Text style={ss.profileName} numberOfLines={1}>{st.name}</Text>
               <Chip
                 label={STATUS_LABEL[st.status] ?? st.status}
                 color={st.status === 'ativo' ? C.green : st.status === 'pendente' ? C.amber : C.dim}
                 filled
               />
-              <Chip label={`${st.goal} • ${streak} dias de sequência`} />
+            </Row>
+            <Text style={ss.profileMeta} numberOfLines={1}>
+              {st.goal || 'Sem objetivo definido'} · desde {fmtSince(st.since)}
+            </Text>
+            <Row gap={5} style={ss.profileStreak}>
+              <Ionicons name="flame" size={12} color={streak > 0 ? C.green : C.dim} />
+              <Text style={[ss.profileStreakText, streak <= 0 && { color: C.dim }]} numberOfLines={1}>
+                {streak > 0 ? `${streak} dias de sequência` : 'Sem sequência ativa'}
+              </Text>
             </Row>
             {role === 'coach' && (
               <View style={ss.profileActionRow}>
@@ -314,6 +321,14 @@ export default function StudentDetail() {
                     onPress={askPause}
                   />
                 )}
+                <Btn
+                  label="Editar aluno"
+                  icon="create-outline"
+                  size="sm"
+                  variant="quiet"
+                  style={ss.evolutionButton}
+                  onPress={() => openModal({ type: 'studentForm', id: st.id })}
+                />
               </View>
             )}
           </View>
@@ -906,19 +921,22 @@ const ss = StyleSheet.create({
   },
 
   // Aba Visão geral — dashboard compacto.
-  profileCard: { paddingVertical: 10, paddingHorizontal: 14 },
-  profileRow: { gap: 10, alignItems: 'flex-start' },
+  profileCard: { paddingVertical: 9, paddingHorizontal: 12 },
+  profileRow: { gap: 9, alignItems: 'flex-start' },
   profileAvatarImage: {
-    width: 44, height: 44, borderRadius: 13,
+    width: 40, height: 40, borderRadius: 12,
     backgroundColor: '#141519', borderWidth: 1, borderColor: '#2A2B30',
   },
   profileInfo: { flex: 1, minWidth: 0 },
-  profileSince: { marginTop: 0 },
-  profileChips: { marginTop: 5, flexWrap: 'wrap' },
-  profileActionRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 6 },
+  profileNameRow: { alignItems: 'center', gap: 7, flexWrap: 'wrap' },
+  profileName: { flexShrink: 1, fontFamily: F.disp, fontSize: 17, color: C.tx, letterSpacing: -0.2 },
+  profileMeta: { fontFamily: F.body, fontSize: 10.5, color: C.mut, marginTop: 2 },
+  profileStreak: { alignItems: 'center', marginTop: 3 },
+  profileStreakText: { fontFamily: F.bodyS, fontSize: 10, color: C.green },
+  profileActionRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 7 },
   evolutionButton: {
     alignSelf: 'flex-start',
-    minHeight: 32,
+    minHeight: 34,
     paddingVertical: 5,
   },
   overview: { width: '100%', gap: 12, marginTop: S.md },

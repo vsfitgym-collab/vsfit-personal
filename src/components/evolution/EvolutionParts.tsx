@@ -5,11 +5,11 @@ import { C, F, R, S, T, alpha } from '../../theme';
 import { ProgressMeasurement, ProgressPhoto } from '../../domain/types';
 import {
   Achievement, MetricSummary, TimelineEntry,
-  dateLabel, formatMetric, formatNumber, formatSigned, metricByKey, seriesFor, summariesFor, summaryFor,
+  dateLabel, formatMetric, formatNumber, formatSigned, metricByKey, summariesFor, summaryFor,
 } from '../../domain/evolution';
 import { LinearGradient } from '../LinearGradient';
 import { Card, Meter, Row } from '../ui';
-import { Sparkline, TrendPoint } from './TrendLine';
+import { RightAlignedCoverImage } from '../RightAlignedCoverImage';
 
 /* -------------------------------------------------------------------------- */
 /* Motivação                                                                     */
@@ -34,80 +34,193 @@ export function MotivationCard({ title, body }: { title: string; body: string })
   );
 }
 
+const ATHLETE_BANNER = require('../../../assets/images/banner/banner-aluno.jpg');
+
+/** Banner compacto da evolução do aluno, com atleta e frase de disciplina. */
+export function MotivationBanner({ body }: { body: string }) {
+  const { width } = useWindowDimensions();
+  const height = width >= 1024 ? 148 : width >= 600 ? 132 : 112;
+
+  return (
+    <View style={[st.motivationBanner, { height }]}>
+      <RightAlignedCoverImage source={ATHLETE_BANNER} sourceAspectRatio={7 / 4} />
+      <LinearGradient
+        colors={['rgba(10,11,14,0.96)', 'rgba(10,11,14,0.72)', 'rgba(10,11,14,0.08)']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={st.motivationCopy}>
+        <Text style={st.motivationKicker}>MOTIVAÇÃO</Text>
+        <Text style={st.motivationHeadline} numberOfLines={1}>Disciplina gera resultados!</Text>
+        <Text style={st.motivationBannerBody} numberOfLines={2}>{body}</Text>
+      </View>
+    </View>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Resumo compacto · quatro indicadores                                          */
+/* -------------------------------------------------------------------------- */
+
+function summaryTone(summary: MetricSummary | null) {
+  if (!summary) return C.mut;
+  if (summary.trend === 'positive') return C.green;
+  if (summary.trend === 'negative') return C.danger;
+  return C.mut;
+}
+
+function TrendBadge({ summary }: { summary: MetricSummary }) {
+  const tone = summaryTone(summary);
+  const flat = summary.trend === 'flat';
+  const arrow = flat ? 'remove-outline' : summary.delta > 0 ? 'trending-up-outline' : 'trending-down-outline';
+
+  return (
+    <View
+      accessibilityLabel={flat ? 'Sem variação desde o primeiro registro' : `Variação de ${formatSigned(summary.delta, summary.metric.unit)}`}
+      style={[st.trendBadge, { borderColor: alpha(tone, 0.3), backgroundColor: alpha(tone, 0.1) }]}
+    >
+      <Ionicons name={arrow as keyof typeof Ionicons.glyphMap} size={10} color={tone} />
+      {!flat && (
+        <Text style={[st.trendBadgeText, { color: tone }]} numberOfLines={1}>
+          {formatSigned(summary.delta, summary.metric.unit)}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function SummaryStatCard({
+  label, icon, summary, unit, hint,
+}: {
+  label: string; icon: keyof typeof Ionicons.glyphMap; summary: MetricSummary | null; unit?: string; hint?: string;
+}) {
+  return (
+    <View style={st.summaryCard}>
+      <Row gap={5} style={{ alignItems: 'center' }}>
+        <Ionicons name={icon} size={12} color={C.orange} />
+        <Text style={st.summaryLabel} numberOfLines={1}>{label}</Text>
+      </Row>
+      <Row gap={4} style={st.summaryValueRow}>
+        <Text style={st.summaryValue} numberOfLines={1}>
+          {summary ? formatNumber(summary.current, 1) : '—'}
+        </Text>
+        <Text style={st.summaryUnit}>{summary ? (unit ?? summary.metric.unit) : ''}</Text>
+      </Row>
+      <Row gap={5} style={st.summaryFooter}>
+        {summary ? <TrendBadge summary={summary} /> : null}
+        <Text style={st.summaryHint} numberOfLines={1}>
+          {summary ? `desde ${dateLabel(summary.firstDate)}` : hint ?? 'sem registro'}
+        </Text>
+      </Row>
+    </View>
+  );
+}
+
+export function EvolutionSummaryGrid({
+  measurements, achievementsCount, latestAchievement,
+}: {
+  measurements: ProgressMeasurement[];
+  achievementsCount: number;
+  latestAchievement?: string;
+}) {
+  const { width } = useWindowDimensions();
+  const columns = width >= 900 ? 4 : 2;
+  const weight = summaryFor(measurements, metricByKey('weightKg'));
+  const fat = summaryFor(measurements, metricByKey('bodyFatPct'));
+  const waist = summaryFor(measurements, metricByKey('waistCm'));
+
+  return (
+    <View style={st.summaryGrid}>
+      <View style={[st.summaryCell, { flexBasis: `${100 / columns - 3}%` }]}>
+        <SummaryStatCard label="Peso corporal" icon="body-outline" summary={weight} unit="kg" />
+      </View>
+      <View style={[st.summaryCell, { flexBasis: `${100 / columns - 3}%` }]}>
+        <SummaryStatCard label="Gordura" icon="flame-outline" summary={fat} unit="%" />
+      </View>
+      <View style={[st.summaryCell, { flexBasis: `${100 / columns - 3}%` }]}>
+        <SummaryStatCard label="Cintura" icon="resize-outline" summary={waist} unit="cm" />
+      </View>
+      <View style={[st.summaryCell, { flexBasis: `${100 / columns - 3}%` }]}>
+        <View style={st.summaryCard}>
+          <Row gap={5} style={{ alignItems: 'center' }}>
+            <Ionicons name="trophy-outline" size={12} color={C.amber} />
+            <Text style={st.summaryLabel} numberOfLines={1}>Conquistas</Text>
+          </Row>
+          <Row gap={4} style={st.summaryValueRow}>
+            <Text style={st.summaryValue} numberOfLines={1}>{achievementsCount}</Text>
+            <Text style={st.summaryUnit}>{achievementsCount === 1 ? 'marco' : 'marcos'}</Text>
+          </Row>
+          <Row gap={5} style={st.summaryFooter}>
+            <Text style={st.summaryHint} numberOfLines={1}>
+              {latestAchievement ?? 'sua jornada em construção'}
+            </Text>
+          </Row>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+
 /* -------------------------------------------------------------------------- */
 /* Métricas                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export function MetricSummaryCard({
-  summary,
-  points,
-  width,
-}: {
-  summary: MetricSummary;
-  points: TrendPoint[];
-  width: number;
-}) {
-  const color = summary.trend === 'positive' ? C.green
-    : summary.trend === 'negative' ? C.danger
-      : C.mut;
-  const arrow = summary.delta > 0 ? 'trending-up-outline'
-    : summary.delta < 0 ? 'trending-down-outline'
-      : 'remove-outline';
+export function MetricSummaryCard({ summary }: { summary: MetricSummary }) {
+  const tone = summaryTone(summary);
   const flat = summary.trend === 'flat';
-  const caption = summary.metric.positiveTrend == null
-    ? 'variação neutra'
-    : summary.trend === 'positive' ? 'no sentido do objetivo'
-      : summary.trend === 'negative' ? 'fora do sentido do objetivo'
-        : 'sem variação';
 
   return (
     <View style={st.metricCard}>
       <Text style={st.metricLabel} numberOfLines={1}>{summary.metric.label}</Text>
-      <Row gap={8} style={{ alignItems: 'flex-end', marginTop: 4 }}>
+      <Row gap={4} style={st.metricValueRow}>
         <Text style={st.metricValue} numberOfLines={1}>
           {formatNumber(summary.current, 1)}
-          <Text style={st.metricUnit}> {summary.metric.unit}</Text>
         </Text>
-        <View style={{ flex: 1, alignItems: 'flex-end', paddingBottom: 3 }}>
-          {points.length > 1 && <Sparkline points={points} width={Math.min(width, 82)} color={alpha(color, 0.9)} />}
-        </View>
+        <Text style={st.metricUnit}>{summary.metric.unit}</Text>
       </Row>
-      <Row gap={5} style={{ marginTop: 7, flexWrap: 'wrap' }}>
-        <View style={[st.deltaPill, { borderColor: alpha(color, 0.32), backgroundColor: alpha(color, 0.1) }]}>
-          <Ionicons name={arrow as keyof typeof Ionicons.glyphMap} size={11} color={color} />
-          <Text style={[st.deltaText, { color }]}>
-            {flat ? 'estável' : formatSigned(summary.delta, summary.metric.unit)}
-          </Text>
+      <Row gap={6} style={st.metricFooter}>
+        <View
+          accessibilityLabel={flat ? 'Sem variação desde o primeiro registro' : `Variação de ${formatSigned(summary.delta, summary.metric.unit)}`}
+          style={[st.metricBadge, { borderColor: alpha(tone, 0.3), backgroundColor: alpha(tone, 0.1) }]}
+        >
+          <Ionicons
+            name={(flat ? 'remove-outline' : summary.delta > 0 ? 'trending-up-outline' : 'trending-down-outline') as keyof typeof Ionicons.glyphMap}
+            size={10}
+            color={tone}
+          />
+          {!flat && (
+            <Text style={[st.metricBadgeText, { color: tone }]} numberOfLines={1}>
+              {formatSigned(summary.delta, summary.metric.unit)}
+            </Text>
+          )}
         </View>
-        {summary.pct != null && !flat && (
-          <Text style={st.metricPct}>{summary.pct > 0 ? '+' : ''}{formatNumber(summary.pct, 1)}%</Text>
-        )}
+        <Text style={st.metricDate} numberOfLines={1}>{dateLabel(summary.currentDate)}</Text>
       </Row>
-      <Text style={st.metricCaption} numberOfLines={1}>
-        desde {dateLabel(summary.firstDate)} · {caption}
-      </Text>
     </View>
   );
 }
 
 export function MetricSummaryGrid({ measurements }: { measurements: ProgressMeasurement[] }) {
   const { width } = useWindowDimensions();
-  const columns = width >= 1100 ? 4 : width >= 620 ? 3 : 2;
-  const items = React.useMemo(() => {
-    return summariesFor(measurements).map((summary) => ({
-      summary,
-      points: seriesFor(measurements, summary.metric.key)
-        .map((point) => ({ value: point.value, label: dateLabel(point.date) })),
-    }));
-  }, [measurements]);
+  const columns = width >= 1180 ? 4 : width >= 720 ? 3 : 2;
+  const items = React.useMemo(() => summariesFor(measurements), [measurements]);
 
   if (!items.length) return null;
 
   return (
-    <View style={[st.metricGrid, { gap: 9 }]}>
-      {items.map(({ summary, points }) => (
-        <View key={summary.metric.key} style={{ flexBasis: `${100 / columns - 2}%`, flexGrow: 1, minWidth: 145 }}>
-          <MetricSummaryCard summary={summary} points={points} width={140} />
+    <View style={st.metricGrid}>
+      {items.map((summary) => (
+        <View
+          key={summary.metric.key}
+          style={{
+            flexBasis: `${100 / columns - 2}%`,
+            flexGrow: 1,
+            minWidth: columns === 2 ? 136 : 150,
+          }}
+        >
+          <MetricSummaryCard summary={summary} />
         </View>
       ))}
     </View>
@@ -118,7 +231,9 @@ export function MetricSummaryGrid({ measurements }: { measurements: ProgressMeas
 /* Meta de peso                                                                   */
 /* -------------------------------------------------------------------------- */
 
-export function GoalProgressCard({ measurements }: { measurements: ProgressMeasurement[] }) {
+export function GoalProgressCard({ measurements, title = 'Meta de peso' }: {
+  measurements: ProgressMeasurement[]; title?: string;
+}) {
   const weight = React.useMemo(() => summaryFor(measurements, metricByKey('weightKg')), [measurements]);
   const target = React.useMemo(() => {
     return measurements.map((entry) => entry.targetWeightKg).filter((value): value is number => value != null).pop();
@@ -134,7 +249,7 @@ export function GoalProgressCard({ measurements }: { measurements: ProgressMeasu
     <Card style={{ marginTop: S.md, padding: 13 }}>
       <Row gap={8}>
         <Ionicons name="locate-outline" size={17} color={C.orange} />
-        <Text style={[T.body, { flex: 1, fontSize: 12.5, fontFamily: F.bodyS }]}>Meta de peso do aluno</Text>
+        <Text style={[T.body, { flex: 1, fontSize: 12.5, fontFamily: F.bodyS }]}>{title}</Text>
         <Text style={[T.tiny, { color: C.mut }]}>{formatMetric(target, 'kg')}</Text>
       </Row>
       <Row gap={9} style={{ marginTop: 9 }}>
@@ -387,7 +502,73 @@ const st = StyleSheet.create({
   },
   motivationTitle: { fontFamily: F.disp, fontSize: 16, color: C.tx },
   motivationBody: { fontFamily: F.body, fontSize: 12, lineHeight: 18, color: C.mut, marginTop: 3 },
-  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: S.md },
+  motivationBanner: {
+    marginTop: S.md,
+    borderRadius: R.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: alpha(C.orange, 0.24),
+    backgroundColor: C.s1,
+    justifyContent: 'flex-end',
+  },
+  motivationCopy: { paddingHorizontal: 14, paddingBottom: 11, paddingTop: 10, maxWidth: '82%' },
+  motivationKicker: {
+    fontFamily: F.monoB,
+    fontSize: 8.5,
+    letterSpacing: 1.4,
+    color: C.orange,
+    textTransform: 'uppercase',
+  },
+  motivationHeadline: {
+    fontFamily: F.disp,
+    fontSize: 19,
+    color: C.tx,
+    marginTop: 2,
+    letterSpacing: -0.2,
+  },
+  motivationBannerBody: {
+    fontFamily: F.body,
+    fontSize: 10.5,
+    lineHeight: 14.5,
+    color: C.mut,
+    marginTop: 3,
+  },
+  summaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md },
+  summaryCell: { flexGrow: 1, minWidth: 132 },
+  summaryCard: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: R.md,
+    borderWidth: 1,
+    borderColor: C.line,
+    backgroundColor: C.s1,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+  },
+  summaryLabel: {
+    flexShrink: 1,
+    fontFamily: F.monoB,
+    fontSize: 8.5,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: C.dim,
+  },
+  summaryValueRow: { alignItems: 'baseline', marginTop: 4 },
+  summaryValue: { fontFamily: F.dispX, fontSize: 21, color: C.tx, letterSpacing: -0.4 },
+  summaryUnit: { fontFamily: F.body, fontSize: 9.5, color: C.mut },
+  summaryFooter: { alignItems: 'center', marginTop: 5, flexWrap: 'wrap' },
+  summaryHint: { flexShrink: 1, fontFamily: F.body, fontSize: 8.5, color: C.dim },
+  trendBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingVertical: 1,
+    paddingHorizontal: 5,
+    borderRadius: R.pill,
+    borderWidth: 1,
+  },
+  trendBadgeText: { fontFamily: F.bodyS, fontSize: 8.5 },
+  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md },
   metricCard: {
     flex: 1,
     minWidth: 0,
@@ -395,29 +576,31 @@ const st = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.line,
     backgroundColor: C.s1,
-    padding: 11,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
   },
   metricLabel: {
     fontFamily: F.monoB,
-    fontSize: 9,
-    letterSpacing: 0.7,
+    fontSize: 8.5,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: C.dim,
   },
-  metricValue: { fontFamily: F.dispX, fontSize: 24, color: C.tx, letterSpacing: -0.5 },
-  metricUnit: { fontFamily: F.body, fontSize: 10, color: C.mut },
-  deltaPill: {
+  metricValueRow: { alignItems: 'baseline', marginTop: 3 },
+  metricValue: { fontFamily: F.dispX, fontSize: 20, color: C.tx, letterSpacing: -0.4 },
+  metricUnit: { fontFamily: F.body, fontSize: 9.5, color: C.mut },
+  metricFooter: { alignItems: 'center', marginTop: 5, flexWrap: 'wrap' },
+  metricBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    paddingVertical: 2,
-    paddingHorizontal: 6,
+    paddingVertical: 1,
+    paddingHorizontal: 5,
     borderRadius: R.pill,
     borderWidth: 1,
   },
-  deltaText: { fontFamily: F.bodyS, fontSize: 9.5 },
-  metricPct: { fontFamily: F.mono, fontSize: 9, color: C.dim },
-  metricCaption: { fontFamily: F.body, fontSize: 9.5, color: C.dim, marginTop: 6 },
+  metricBadgeText: { fontFamily: F.bodyS, fontSize: 8.5 },
+  metricDate: { fontFamily: F.body, fontSize: 8.5, color: C.dim },
   goalPill: {
     marginTop: 9,
     borderRadius: R.sm,
@@ -463,7 +646,7 @@ const st = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: C.s3,
   },
-  assessmentPreview: { fontFamily: F.body, fontSize: 11.5, lineHeight: 17, color: C.mut, marginTop: 9 },
+  assessmentPreview: { fontFamily: F.body, fontSize: 11.5, lineHeight: 17, color: C.mut, marginTop: 9, maxWidth: 780 },
   assessmentGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 11 },
   assessmentField: {
     flexBasis: '30%',
