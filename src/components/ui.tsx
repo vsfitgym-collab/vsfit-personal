@@ -1,7 +1,7 @@
 import React from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput,
-  TextStyle, View, ViewStyle, Platform, Switch as RNSwitch,
+  ActivityIndicator, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput,
+  TextStyle, View, ViewStyle, Platform, Switch as RNSwitch, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -341,6 +341,71 @@ export function Select<T extends string>({ value, options, onChange, placeholder
   );
 }
 
+/**
+ * Lista longa de opções em overlay próprio.
+ *
+ * Substitui os menus `position: 'absolute'` ancorados numa caixa pequena: no
+ * Android, toque fora dos limites do pai não chega ao filho, então listas
+ * maiores que a caixa ficavam impossíveis de rolar e de selecionar. Aqui a
+ * lista vive num Modal, onde altura e toque são sempre do tamanho da tela.
+ */
+export function OptionSheet<T extends string>({ visible, title, options, value, onSelect, onClose }: {
+  visible: boolean;
+  title: string;
+  options: readonly T[];
+  value: T | '';
+  onSelect: (value: T) => void;
+  onClose: () => void;
+}) {
+  const { width, height } = useWindowDimensions();
+  if (!visible) return null;
+  const cardWidth = Math.min(width - 40, 420);
+  const listMaxHeight = Math.max(180, Math.min(height - 260, 460));
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={st.optionRoot}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Fechar lista"
+        />
+        <View style={[st.optionCard, { width: cardWidth }]}>
+          <View style={st.optionHead}>
+            <Text style={st.optionTitle} numberOfLines={1}>{title}</Text>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Fechar">
+              <Ionicons name="close" size={20} color={C.muted} />
+            </Pressable>
+          </View>
+          <ScrollView
+            style={{ maxHeight: listMaxHeight, flexGrow: 0 }}
+            contentContainerStyle={{ paddingVertical: 4 }}
+            showsVerticalScrollIndicator
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+          >
+            {options.map((option) => {
+              const active = option === value;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => { onSelect(option); haptic.phase(); }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={({ pressed }) => [st.optionRow, (pressed || active) && st.optionRowActive]}
+                >
+                  <Text style={[st.optionLabel, active && st.optionLabelActive]} numberOfLines={1}>{option}</Text>
+                  {active && <Ionicons name="checkmark" size={16} color={C.brand} />}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export function Stepper({ value, onChange, step = 1, min = 0, max = 999, suffix, decimals = 0, width }: {
   value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; suffix?: string; decimals?: number; width?: number;
 }) {
@@ -522,6 +587,18 @@ export const st = StyleSheet.create({
   stepBtn: { width: TOUCH_TARGET, height: TOUCH_TARGET, borderRadius: R.md, backgroundColor: C.input, borderWidth: CARD_BORDER, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
   toggleRow: { backgroundColor: C.input, borderWidth: CARD_BORDER, borderColor: C.border, borderRadius: R.md, minHeight: TOUCH_TARGET, paddingVertical: 12, paddingHorizontal: 14 },
   webSwitch: { width: TOUCH_TARGET, height: 25, borderRadius: R.pill, backgroundColor: C.subtle, borderWidth: CARD_BORDER, borderColor: C.border },
+  optionRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.scrim, padding: 20 },
+  optionCard: { backgroundColor: C.card, borderWidth: CARD_BORDER, borderColor: C.border, borderRadius: R.lg, overflow: 'hidden', ...shadow },
+  optionHead: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12,
+    borderBottomWidth: CARD_BORDER, borderBottomColor: C.border,
+  },
+  optionTitle: { flex: 1, minWidth: 0, fontFamily: F.bodyS, fontSize: 11.5, color: C.muted, letterSpacing: 0.9, textTransform: 'uppercase' },
+  optionRow: { minHeight: 46, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  optionRowActive: { backgroundColor: alpha(C.brand, 0.12) },
+  optionLabel: { flex: 1, minWidth: 0, fontFamily: F.body, fontSize: 14, color: C.tx },
+  optionLabelActive: { fontFamily: F.bodyS, color: C.brand },
   webKnob: { position: 'absolute', top: 2, left: 2, width: 19, height: 19, borderRadius: R.pill, backgroundColor: C.muted },
   btnSpinner: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   badge: { paddingVertical: 3, paddingHorizontal: 8, borderRadius: R.pill, borderWidth: CARD_BORDER },

@@ -11,7 +11,7 @@ import { useExec } from '../state/execStore';
 import { GOALS, TECHS, TECH_KEYS, allExercises, estMinutes, exById, flowText, fmtDate, fmtKg, fmtVol, mmss, newItem, setExerciseCatalog, timeAgo, todayKey } from '../domain/library';
 import { getExerciseGroups } from '../domain/exerciseGroups';
 import { Student, Technique, WORKOUT_DAYS } from '../domain/types';
-import { Avatar, Btn, Card, Chip, Empty, Field, IconBtn, Input, Kicker, Row, Select, Spacer, TechBadge, TechSig } from '../components/ui';
+import { Avatar, Btn, Card, Chip, Empty, Field, IconBtn, Input, Kicker, OptionSheet, Row, Select, Spacer, TechBadge, TechSig } from '../components/ui';
 import { DemoPlayer } from '../components/DemoPlayer';
 import { TempoStrip } from '../components/TempoStrip';
 import CreateProgramModal from './CreateProgramModal';
@@ -429,7 +429,9 @@ function Picker() {
     [d?.items],
   );
   const groups = getExerciseGroups(catalog);
-  const equipment = ['Todos', ...Array.from(new Set(catalog.map((e) => e.equip)))];
+  const equipment = ['Todos', ...Array.from(new Set(catalog.map((e) => e.equip)))
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))];
   const list = catalog.filter((e) =>
     (g === 'Todos' || e.group === g)
     && (equip === 'Todos' || e.equip === equip)
@@ -499,10 +501,10 @@ function Picker() {
 
       <View style={pk.filters}>
         <View style={pk.filterItem}>
-          <FilterDropdown value={g} options={groups} onChange={setG} accessibilityLabel="Filtrar por grupo" />
+          <FilterDropdown value={g} options={groups} onChange={setG} title="Grupo muscular" />
         </View>
         <View style={pk.filterItem}>
-          <FilterDropdown value={equip} options={equipment} onChange={setEquip} accessibilityLabel="Filtrar por equipamento" />
+          <FilterDropdown value={equip} options={equipment} onChange={setEquip} title="Equipamento" />
         </View>
       </View>
 
@@ -584,43 +586,33 @@ function Picker() {
   );
 }
 
-function FilterDropdown({ value, options, onChange, accessibilityLabel }: {
+function FilterDropdown({ value, options, onChange, title }: {
   value: string;
   options: string[];
   onChange: (v: string) => void;
-  accessibilityLabel: string;
+  title: string;
 }) {
   const [open, setOpen] = React.useState(false);
   return (
-    <View style={[pk.filterWrap, open && pk.filterWrapOpen]}>
+    <View style={pk.filterWrap}>
       <Pressable
-        onPress={() => setOpen((v) => !v)}
+        onPress={() => { Keyboard.dismiss(); setOpen(true); }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={`Filtrar por ${title.toLowerCase()}`}
         style={({ pressed }) => [pk.filterBox, pressed && pk.pressed]}
       >
         <Text style={pk.filterValue} numberOfLines={1}>{value}</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#8E8E93" />
+        <Ionicons name="chevron-down" size={16} color="#8E8E93" />
       </Pressable>
-      {open && (
-        <View style={pk.filterList}>
-          <ScrollView style={pk.filterScroll} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-            {options.map((option) => (
-              <Pressable
-                key={option}
-                onPress={() => { onChange(option); setOpen(false); }}
-                accessibilityRole="button"
-                style={({ pressed }) => [pk.filterOption, pressed && pk.pressed]}
-              >
-                <Text style={[pk.filterOptionLabel, option === value && pk.filterOptionLabelActive]} numberOfLines={1}>
-                  {option}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      )}
+      <OptionSheet
+        visible={open}
+        title={title}
+        options={options}
+        value={value}
+        onSelect={(option) => { onChange(option); setOpen(false); }}
+        onClose={() => setOpen(false)}
+      />
     </View>
   );
 }
@@ -1481,8 +1473,7 @@ const pk = StyleSheet.create({
   },
   filters: { flexDirection: 'row', gap: 12, marginVertical: 16, zIndex: 5 },
   filterItem: { flex: 1, minWidth: 0 },
-  filterWrap: { position: 'relative', zIndex: 1 },
-  filterWrapOpen: { zIndex: 20 },
+  filterWrap: { position: 'relative' },
   filterBox: {
     height: 44,
     flexDirection: 'row',
@@ -1496,23 +1487,6 @@ const pk = StyleSheet.create({
     paddingHorizontal: 12,
   },
   filterValue: { flex: 1, color: '#FFFFFF', fontFamily: F.body, fontSize: 14 },
-  filterList: {
-    position: 'absolute',
-    top: '100%',
-    left: 0,
-    right: 0,
-    zIndex: 20,
-    marginTop: 4,
-    backgroundColor: '#1C1D22',
-    borderWidth: 1,
-    borderColor: '#2A2B30',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  filterScroll: { maxHeight: 200 },
-  filterOption: { paddingHorizontal: 14, paddingVertical: 11 },
-  filterOptionLabel: { color: '#D1D5DB', fontFamily: F.body, fontSize: 14 },
-  filterOptionLabelActive: { color: '#E8112D', fontFamily: F.bodyB },
   list: { flex: 1, minHeight: 0 },
   listContent: { flexGrow: 1 },
   item: {

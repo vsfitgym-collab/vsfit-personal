@@ -1,11 +1,12 @@
 import React from 'react';
 import {
-  FlatList, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  FlatList, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { F } from '../theme';
 import { WEB } from '../components/dashboard';
+import { OptionSheet } from '../components/ui';
 import { useBuilder } from '../state/builderStore';
 import { toast } from '../state/uiStore';
 import { newItem } from '../domain/library';
@@ -42,57 +43,28 @@ function FilterSelect({ label, value, options, onChange }: {
   const [hovered, setHovered] = React.useState(false);
 
   return (
-    <View style={[s.filterItem, open && s.filterItemOpen]}>
+    <View style={s.filterItem}>
       <Text style={s.filterLabel}>{label}</Text>
       <Pressable
-        onPress={() => setOpen((current) => !current)}
+        onPress={() => setOpen(true)}
         onHoverIn={() => setHovered(true)}
         onHoverOut={() => setHovered(false)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`Filtrar por ${label.toLowerCase()}`}
-        style={[s.filterBox, (hovered || open) && s.filterBoxHover]}
+        style={[s.filterBox, hovered && s.filterBoxHover]}
       >
         <Text style={s.filterValue} numberOfLines={1}>{value}</Text>
-        <Ionicons
-          name={open ? 'chevron-up' : 'chevron-down'}
-          size={15}
-          color={open ? WEB.text : WEB.muted}
-        />
+        <Ionicons name="chevron-down" size={15} color={WEB.muted} />
       </Pressable>
-
-      {open && (
-        <View style={s.filterMenu}>
-          <ScrollView
-            style={s.filterScroll}
-            nestedScrollEnabled
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {options.map((option) => {
-              const active = option === value;
-              return (
-                <Pressable
-                  key={option}
-                  onPress={() => { onChange(option); setOpen(false); }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={({ pressed, hovered: optionHovered }: any) => [
-                    s.filterOption,
-                    (pressed || optionHovered) && s.filterOptionHover,
-                    active && s.filterOptionActive,
-                  ]}
-                >
-                  <Text style={[s.filterOptionLabel, active && s.filterOptionLabelActive]} numberOfLines={1}>
-                    {option}
-                  </Text>
-                  {active && <Ionicons name="checkmark" size={14} color={WEB.redSoft} />}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
+      <OptionSheet
+        visible={open}
+        title={label}
+        options={options}
+        value={value}
+        onSelect={(option) => { onChange(option); setOpen(false); }}
+        onClose={() => setOpen(false)}
+      />
     </View>
   );
 }
@@ -473,8 +445,7 @@ const s = StyleSheet.create({
     marginTop: 14,
     marginBottom: 12,
   },
-  filterItem: { position: 'relative', flex: 1, minWidth: 0, zIndex: 1 },
-  filterItemOpen: { zIndex: 60 },
+  filterItem: { flex: 1, minWidth: 0 },
   filterLabel: {
     color: WEB.dim,
     fontFamily: F.bodyB,
@@ -497,37 +468,6 @@ const s = StyleSheet.create({
   },
   filterBoxHover: { borderColor: '#2A2B30' },
   filterValue: { flex: 1, minWidth: 0, color: WEB.text, fontFamily: F.body, fontSize: 13.5 },
-  filterMenu: {
-    position: 'absolute',
-    top: '100%',
-    left: 0,
-    right: 0,
-    marginTop: 6,
-    zIndex: 70,
-    backgroundColor: '#16181E',
-    borderWidth: 1,
-    borderColor: '#2A2B30',
-    borderRadius: 10,
-    overflow: 'hidden',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.45,
-    shadowRadius: 20,
-    elevation: 12,
-  },
-  filterScroll: { maxHeight: 180 },
-  filterOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  filterOptionHover: { backgroundColor: '#1A1D24' },
-  filterOptionActive: { backgroundColor: 'rgba(225,29,72,0.08)' },
-  filterOptionLabel: { flex: 1, minWidth: 0, color: '#D1D5DB', fontFamily: F.body, fontSize: 13 },
-  filterOptionLabelActive: { color: WEB.redSoft, fontFamily: F.bodyB },
 
   /* Lista ------------------------------------------------------------------- */
   list: {
