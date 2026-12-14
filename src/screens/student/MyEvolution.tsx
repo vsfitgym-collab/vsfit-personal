@@ -145,6 +145,7 @@ export default function MyEvolution() {
             size="sm"
             variant="secondary"
             onPress={() => setCompareOpen((value) => !value)}
+            style={{ justifyContent: 'center' }}
           />
         </Row>
 

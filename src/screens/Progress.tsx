@@ -325,7 +325,7 @@ export default function Progress() {
               variant="orange"
               size="sm"
               onPress={() => setAssessmentOpen(true)}
-              style={{ flexGrow: 0 }}
+              style={{ flexGrow: 0, justifyContent: 'center' }}
             />
             <Btn
               label="Adicionar foto"
@@ -333,7 +333,7 @@ export default function Progress() {
               variant="secondary"
               size="sm"
               onPress={() => setPhotoUploadOpen(true)}
-              style={{ flexGrow: 0 }}
+              style={{ flexGrow: 0, justifyContent: 'center' }}
             />
           </Row>
         )}
@@ -397,7 +397,14 @@ export default function Progress() {
           <GoalProgressCard measurements={measurements} />
           <Row gap={8} style={{ marginTop: S.md, flexWrap: 'wrap' }}>
             {role !== 'student' && (
-              <Btn label="Nova avaliação" icon="add" size="sm" variant="secondary" onPress={() => setAssessmentOpen(true)} />
+              <Btn
+                label="Nova avaliação"
+                icon="add"
+                size="sm"
+                variant="secondary"
+                onPress={() => setAssessmentOpen(true)}
+                style={{ justifyContent: 'center' }}
+              />
             )}
             {officialPhotos.length >= 2 && (
               <Btn label="Comparar transformação" icon="git-compare-outline" size="sm" variant="quiet" onPress={() => setTab('compare')} />
