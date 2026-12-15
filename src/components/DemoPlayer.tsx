@@ -70,7 +70,7 @@ export function DemoPlayer({ exId, item, compact, playing = true, onPlayingChang
           source={{ uri: url }}
           style={dp.video}
           videoStyle={dp.video}
-          resizeMode={ResizeMode.CONTAIN}
+          resizeMode={compact ? ResizeMode.COVER : ResizeMode.CONTAIN}
           isLooping
           isMuted
           shouldPlay={localPlay}
