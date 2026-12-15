@@ -58,8 +58,9 @@ export default function Execution() {
   const timerStarted = ex.timerTotal > 0;
 
   // Tres layouts visuais, sem tocar na maquina de timers/series.
-  const layout: 'executing' | 'combined' | 'rest' =
+  const layout: 'executing' | 'combined' | 'rest' | 'swap' =
     step.k === 'switch' ? 'combined'
+      : step.k === 'swap' ? 'swap'
       : step.k === 'rest' || step.k === 'pause' ? 'rest'
         : 'executing';
 
@@ -74,7 +75,6 @@ export default function Execution() {
   };
   const restDone = layout === 'rest' && timerStarted && ex.timerLeft <= 0;
   const dropStage = step.tech === 'drop' && (step.k === 'work' || step.k === 'swap');
-  const dropTransition = step.k === 'swap' && step.tech === 'drop';
   const rpPause = step.tech === 'rp' && step.k === 'pause';
   const isoMode = step.tech === 'iso';
   const isoDone = isoMode && timerStarted && ex.timerLeft <= 0;
@@ -82,19 +82,21 @@ export default function Execution() {
   const dropActive = step.k === 'swap' ? (step.drop ?? 0) + 1 : (step.drop ?? 1);
   const ctaText = layout === 'combined'
     ? `Iniciar ${step.exB?.name ?? 'próximo exercício'}`
-    : rpPause
-      ? 'Iniciar Reps Extras'
-      : isoMode
-        ? isoDone ? 'Série Concluída ✓'
-          : timerStarted ? 'Concluir Isometria'
-          : step.k === 'hold' ? 'Iniciar Isometria' : 'Preparar Posição'
-        : layout === 'rest'
-          ? restDone ? 'Próximo exercício' : ctaLabel(step)
-          : dropStage
-            ? dropTransition ? 'Iniciar Próxima Queda' : dropActive < dropTotal ? 'Próxima Queda' : 'Finalizar Drop'
-            : ex.awaiting
-              ? 'Iniciar próxima etapa'
-              : timed && !timerStarted ? `${ctaLabel(step)} · ${step.sec}s` : ctaLabel(step);
+    : layout === 'swap'
+      ? dropActive < dropTotal ? 'Iniciar Próxima Queda' : 'Finalizar Drop'
+      : rpPause
+        ? 'Iniciar Reps Extras'
+        : isoMode
+          ? isoDone ? 'Série Concluída ✓'
+            : timerStarted ? 'Concluir Isometria'
+            : step.k === 'hold' ? 'Iniciar Isometria' : 'Preparar Posição'
+          : layout === 'rest'
+            ? restDone ? 'Próximo exercício' : ctaLabel(step)
+            : dropStage
+              ? dropActive < dropTotal ? 'Próxima Queda' : 'Finalizar Drop'
+              : ex.awaiting
+                ? 'Iniciar próxima etapa'
+                : timed && !timerStarted ? `${ctaLabel(step)} · ${step.sec}s` : ctaLabel(step);
 
   return (
     <View style={xs.root}>
@@ -134,13 +136,15 @@ export default function Execution() {
           entering={FadeInDown.duration(320)}
           style={[
             xs.stepWrap,
-            (layout === 'rest' || layout === 'combined') && xs.stepWrapCenter,
+            (layout === 'rest' || layout === 'combined' || layout === 'swap') && xs.stepWrapCenter,
           ]}
         >
           {layout === 'rest' ? (
             rpPause ? <RestPauseScreen step={step} /> : <RestScreen step={step} color={color} />
           ) : layout === 'combined' ? (
             <CombinedTransition step={step} />
+          ) : layout === 'swap' ? (
+            <DropSwapScreen step={step} />
           ) : (
             <>
               {isoMode ? (
@@ -153,14 +157,6 @@ export default function Execution() {
                 />
               ) : (
                 <>
-                  <VideoCard
-                    step={step}
-                    phase={phase}
-                    playing={ex.demoPlaying}
-                    onPlayingChange={(v) => ex.setDemo(v)}
-                    onPhase={(p) => setPhase(p)}
-                  />
-
                   <InfoCard step={step} />
 
                   {dropStage
@@ -174,20 +170,24 @@ export default function Execution() {
                       <TimerRing
                         left={ex.timerLeft}
                         total={ex.timerTotal || step.sec}
-                        color={dropTransition ? '#E8112D' : color}
+                        color={color}
                         running={ex.timerRunning}
-                        size={step.k === 'swap' || step.k === 'amrap' ? 176 : 226}
-                        label={dropTransition ? 'TROCA DE CARGA' : undefined}
-                        labelStyle={dropTransition ? xs.dropTimerLabel : undefined}
+                        size={176}
                       />
-                      {dropTransition && (
-                        <Text style={xs.dropTransitionHint}>Troque a carga e prepare-se. Sem descanso longo.</Text>
-                      )}
                     </View>
                   )}
 
-                  {step.k === 'work' && <WorkControls step={step} />}
                   {step.k === 'amrap' && <AmrapCounter />}
+
+                  <VideoCard
+                    step={step}
+                    phase={phase}
+                    playing={ex.demoPlaying}
+                    onPlayingChange={(v) => ex.setDemo(v)}
+                    onPhase={(p) => setPhase(p)}
+                  />
+
+                  {step.k === 'work' && <WorkControls step={step} />}
                 </>
               )}
 
@@ -227,7 +227,7 @@ export default function Execution() {
             </>
           ) : (
             <>
-              {timed && timerStarted && layout === 'executing' && (
+              {timed && timerStarted && (layout === 'executing' || layout === 'swap') && (
                 <Row gap={10} style={xs.secondaryRow}>
                   <Btn label={ex.timerRunning ? 'Pausar' : 'Retomar'} icon={ex.timerRunning ? 'pause' : 'play'} size="sm" onPress={ex.toggleTimer} />
                 </Row>
@@ -419,6 +419,40 @@ function DropLadder({ step }: { step: Step }) {
   );
 }
 
+function DropSwapScreen({ step }: { step: Step }) {
+  const timerLeft = useExec((s) => s.timerLeft);
+  const timerTotal = useExec((s) => s.timerTotal);
+  const timerRunning = useExec((s) => s.timerRunning);
+  const activeDrop = (step.drop ?? 0) + 1;
+  const totalDrops = step.drops ?? step.entry.drops;
+  const done = timerTotal > 0 && timerLeft <= 0;
+
+  return (
+    <View style={xs.dropSwapScreen}>
+      <Text style={xs.dropSwapEyebrow}>{`DROP-SET · QUEDA ${activeDrop} DE ${totalDrops}`}</Text>
+      <Text style={xs.dropSwapName}>{step.ex.name}</Text>
+      <TimerRing
+        left={timerLeft}
+        total={timerTotal || step.sec}
+        color="#E8112D"
+        strokeWidth={8}
+        size={240}
+        running={timerRunning}
+        label={done ? 'TROCA CONCLUÍDA' : timerRunning ? 'TROCA DE CARGA' : 'PAUSADO'}
+        labelStyle={xs.dropTimerLabel}
+      />
+      <View style={xs.dropSwapLoads}>
+        <Text style={xs.dropSwapLoad}>{`${fmtKg(step.from ?? step.load)}kg`}</Text>
+        <Ionicons name="arrow-forward" size={20} color="#E8112D" />
+        <Text style={[xs.dropSwapLoad, xs.dropSwapLoadTarget]}>{`${fmtKg(step.to ?? step.load)}kg`}</Text>
+      </View>
+      <Text style={xs.dropSwapHint}>
+        {`Reduza ${step.pct ?? step.entry.dropPct}% da carga. Sem descanso: prepare-se para continuar.`}
+      </Text>
+    </View>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* ISOMETRIA: tempo sob tensao + postura, sem reps/carga/rpe na contagem */
 /* ------------------------------------------------------------------ */
@@ -473,14 +507,6 @@ function IsoScreen({ step, phase, playing, onPlayingChange, onPhase }: {
 
   return (
     <View style={xs.isoScreen}>
-      <VideoCard
-        step={step}
-        phase={phase}
-        playing={playing}
-        onPlayingChange={onPlayingChange}
-        onPhase={onPhase}
-      />
-
       <View style={xs.isoHeader}>
         <Text style={[xs.techBadge, xs.badgeIso]}>{TECH_BADGE[step.tech]}</Text>
         <Text style={xs.exName}>{exerciseTitle(step)}</Text>
@@ -515,6 +541,14 @@ function IsoScreen({ step, phase, playing, onPlayingChange, onPhase }: {
           </View>
         </Row>
       </View>
+
+      <VideoCard
+        step={step}
+        phase={phase}
+        playing={playing}
+        onPlayingChange={onPlayingChange}
+        onPhase={onPhase}
+      />
 
       {done && <IsoRpe value={rpe} onChange={setRpe} />}
     </View>
@@ -751,7 +785,7 @@ function RestScreen({ step, color }: { step: Step; color: string }) {
 /** Instrução técnica em um unico card limpo: dica + execução com separador sutil. */
 function InstructionCard({ step }: { step: Step }) {
   const ex = step.k === 'switch' ? step.exB! : step.ex;
-  const partner = step.tech === 'bi' ? exById(step.entry.partnerId) : null;
+  const partner = step.tech === 'bi' && step.side !== 'A2' ? exById(step.entry.partnerId) : null;
   const hasTechniqueGuide = step.tech !== 'normal';
 
   return (
@@ -1332,9 +1366,20 @@ const xs = StyleSheet.create({
     color: '#E8112D', fontFamily: F.bodyB, fontSize: 12, fontWeight: '700',
     letterSpacing: 1, textTransform: 'uppercase',
   },
-  dropTransitionHint: {
-    color: '#D1D5DB', fontFamily: F.body, fontSize: 14, lineHeight: 20,
-    textAlign: 'center', marginTop: 8,
+  dropSwapScreen: {
+    width: '100%', alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 24,
+  },
+  dropSwapEyebrow: {
+    color: '#E8112D', fontFamily: F.bodyB, fontSize: 12, letterSpacing: 1.2, textAlign: 'center',
+  },
+  dropSwapName: {
+    color: '#FFFFFF', fontFamily: F.dispX, fontSize: 24, lineHeight: 30, fontWeight: '700', textAlign: 'center',
+  },
+  dropSwapLoads: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
+  dropSwapLoad: { color: '#D1D5DB', fontFamily: F.dispX, fontSize: 24, fontWeight: '700' },
+  dropSwapLoadTarget: { color: '#22C55E' },
+  dropSwapHint: {
+    color: '#FFFFFF', fontFamily: F.bodyB, fontSize: 15, lineHeight: 22, textAlign: 'center',
   },
 
   /* Rest-pause: fase atual + rounds + alerta de carga fixa. */
