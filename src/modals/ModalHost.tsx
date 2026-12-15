@@ -1045,21 +1045,28 @@ function NotificationCenter() {
     }));
 
   const sessionAlerts = sessions
+    .filter((session) => role !== 'student' || session.studentId === activeStudentId)
     .slice()
     .sort((a, b) => b.ts - a.ts)
-    .map((session) => ({
-      id: `s-${session.id}`,
-      type: 'session' as const,
-      icon: 'checkmark-circle-outline' as const,
-      color: C.success,
-      title: `${studentName(session.studentId)} finalizou o treino`,
-      sub: `${session.title} · ${fmtVol(session.volume)} · ${mmss(session.duration)}`,
-      ts: session.ts,
-      sessionId: session.id,
-      studentId: session.studentId,
-      screen: 'ChatRoom' as const,
-      unread: session.ts > notificationSeenAt && !readSessionAlertIds.includes(session.id),
-    }));
+    .map((session) => {
+      const isStudentSession = role === 'student';
+      const metrics = `${fmtVol(session.volume)} · ${mmss(session.duration)}`;
+      return {
+        id: `s-${session.id}`,
+        type: 'session' as const,
+        icon: 'checkmark-circle-outline' as const,
+        color: C.success,
+        title: isStudentSession
+          ? `Você finalizou o treino: ${session.title}`
+          : `${studentName(session.studentId)} finalizou o treino`,
+        sub: isStudentSession ? metrics : `${session.title} · ${metrics}`,
+        ts: session.ts,
+        sessionId: session.id,
+        studentId: session.studentId,
+        screen: isStudentSession ? 'SessionDetail' as const : 'ChatRoom' as const,
+        unread: session.ts > notificationSeenAt && !readSessionAlertIds.includes(session.id),
+      };
+    });
 
   const allAlerts = [...messageAlerts, ...sessionAlerts, ...workoutAlerts, ...publicationAlerts]
     .sort((a, b) => b.ts - a.ts);
@@ -1136,6 +1143,10 @@ function NotificationCenter() {
     }
     if (alert.screen === 'WorkoutDetail' && alert.workoutId) {
       navigate('WorkoutDetail', { workoutId: alert.workoutId });
+      return;
+    }
+    if (alert.screen === 'SessionDetail' && alert.sessionId) {
+      navigate('SessionDetail', { sessionId: alert.sessionId });
       return;
     }
     if (alert.screen === 'Plans') {

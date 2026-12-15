@@ -27,9 +27,11 @@ export default function SessionDetail() {
   const insets = useSafeAreaInsets();
   const route = useRoute<any>();
   const sessionId = (route.params as { sessionId?: string } | undefined)?.sessionId;
-  const { sessions, workouts, progressPhotos } = useApp();
+  const { sessions, workouts, progressPhotos, role, activeStudentId } = useApp();
 
-  const session = sessions.find((s) => s.id === sessionId);
+  const session = sessions.find((s) => (
+    s.id === sessionId && (role !== 'student' || s.studentId === activeStudentId)
+  ));
   const workout = workouts.find((w) => w.id === session?.workoutId);
 
   const groups = React.useMemo<LogGroup[]>(() => {
