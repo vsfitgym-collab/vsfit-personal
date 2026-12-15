@@ -22,7 +22,7 @@ export function DemoPlayer({ exId, item, compact, playing = true, onPlayingChang
   const url = getVideoUrl(exId, item?.video);
   const { width } = useWindowDimensions();
   const isPwaMobile = Platform.OS === 'web' && width <= DESKTOP_BREAKPOINT;
-  const defaultVideoAspectRatio = Platform.OS === 'android' || isPwaMobile ? 16 / 9 : 4 / 3;
+  const defaultVideoAspectRatio = compact || Platform.OS === 'android' || isPwaMobile ? 16 / 9 : 4 / 3;
   const [localPlay, setLocalPlay] = React.useState(playing);
   const [failed, setFailed] = React.useState(false);
   const [videoAspectRatio, setVideoAspectRatio] = React.useState(defaultVideoAspectRatio);
@@ -49,7 +49,7 @@ export function DemoPlayer({ exId, item, compact, playing = true, onPlayingChang
   if (!url || failed) {
     return (
       <View style={dp.wrap}>
-        <View style={dp.fallback}>
+        <View style={[dp.fallback, compact && dp.compactFallback]}>
           <Ionicons name="barbell-outline" size={44} color={C.dim} />
           <Text style={[T.h3, { color: C.mut, marginTop: 10, textAlign: 'center' }]}>{ex.name}</Text>
           <Text style={[T.tiny, { textAlign: 'center', marginTop: 6, paddingHorizontal: 18 }]}>
@@ -85,7 +85,7 @@ export function DemoPlayer({ exId, item, compact, playing = true, onPlayingChang
             const naturalSize = webEvent.nativeEvent?.naturalSize ?? webEvent.naturalSize;
             const naturalWidth = webVideo?.videoWidth ?? naturalSize?.width;
             const naturalHeight = webVideo?.videoHeight ?? naturalSize?.height;
-            if ((Platform.OS === 'android' || isPwaMobile) && naturalWidth && naturalHeight) {
+            if (!compact && (Platform.OS === 'android' || isPwaMobile) && naturalWidth && naturalHeight) {
               setVideoAspectRatio(naturalWidth / naturalHeight);
             }
           }}
@@ -226,6 +226,7 @@ const dp = StyleSheet.create({
     padding: 20,
     backgroundColor: C.s1,
   },
+  compactFallback: { height: 180 },
 });
 
 

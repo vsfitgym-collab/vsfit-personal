@@ -129,7 +129,17 @@ export default function Execution() {
         </Pressable>
       </View>
 
-      {/* BODY · execucao / transicao combinada / descanso */}
+      <View style={xs.videoPinned}>
+        <VideoCard
+          key={step.id}
+          step={step}
+          phase={phase}
+          playing={ex.demoPlaying}
+          onPlayingChange={(v) => ex.setDemo(v)}
+          onPhase={(p) => setPhase(p)}
+        />
+      </View>
+
       <ScrollView style={xs.scroll} contentContainerStyle={xs.scrollContent} showsVerticalScrollIndicator={false}>
         <Animated.View
           key={step.id}
@@ -151,9 +161,6 @@ export default function Execution() {
                 <IsoScreen
                   step={step}
                   phase={phase}
-                  playing={ex.demoPlaying}
-                  onPlayingChange={(v) => ex.setDemo(v)}
-                  onPhase={(p) => setPhase(p)}
                 />
               ) : (
                 <>
@@ -164,6 +171,8 @@ export default function Execution() {
                     : step.tech === 'rp'
                       ? <RestPauseGuide step={step} />
                       : <InstructionCard step={step} />}
+
+                  <CadenceSection step={step} phase={phase} />
 
                   {timed && (
                     <View style={xs.timerBlock}>
@@ -178,14 +187,6 @@ export default function Execution() {
                   )}
 
                   {step.k === 'amrap' && <AmrapCounter />}
-
-                  <VideoCard
-                    step={step}
-                    phase={phase}
-                    playing={ex.demoPlaying}
-                    onPlayingChange={(v) => ex.setDemo(v)}
-                    onPhase={(p) => setPhase(p)}
-                  />
 
                   {step.k === 'work' && <WorkControls step={step} />}
                 </>
@@ -295,15 +296,15 @@ function VideoCard({ step, phase, playing, onPlayingChange, onPhase }: {
   onPlayingChange: (v: boolean) => void;
   onPhase: (p: PhaseKey | null) => void;
 }) {
-  const videoItem = step.k === 'pause' ? step.next?.entry ?? step.entry : step.entry;
+  const { exId, item } = videoForStep(step);
 
   return (
     <View style={xs.videoSection}>
       <View style={xs.videoCard}>
         <DemoPlayer
-          exId={step.k === 'switch' ? (step.exB?.id ?? step.ex.id) : step.k === 'pause' ? (step.next?.ex.id ?? step.ex.id) : step.ex.id}
-          item={videoItem}
-          compact={step.k === 'pause' || step.k === 'swap'}
+          exId={exId}
+          item={item}
+          compact
           playing={playing}
           onPlayingChange={onPlayingChange}
           hideControls
@@ -322,11 +323,26 @@ function VideoCard({ step, phase, playing, onPlayingChange, onPhase }: {
           </Pressable>
         )}
       </View>
+    </View>
+  );
+}
+
+function videoForStep(step: Step) {
+  if (step.k === 'switch' && step.exB) return { exId: step.exB.id, item: step.entry };
+  const next = step.k === 'rest' || step.k === 'pause' ? step.next : undefined;
+  return { exId: next?.ex.id ?? step.ex.id, item: next?.entry ?? step.entry };
+}
+
+function CadenceSection({ step, phase }: { step: Step; phase: PhaseKey | null }) {
+  const { item } = videoForStep(step);
+
+  return (
+    <View style={xs.cadenceSection}>
       <View style={xs.cadenceHeading}>
         <Ionicons name="timer-outline" size={15} color={C.orange} />
         <Text style={xs.cadenceHeadingText}>CADÊNCIA DO EXERCÍCIO</Text>
       </View>
-      <TempoStrip tempo={videoItem.tempo ?? DEFAULT_TEMPO} phase={phase} />
+      <TempoStrip tempo={item.tempo ?? DEFAULT_TEMPO} phase={phase} />
     </View>
   );
 }
@@ -485,12 +501,9 @@ function IsoRpe({ value, onChange }: { value: number | null; onChange: (v: numbe
   );
 }
 
-function IsoScreen({ step, phase, playing, onPlayingChange, onPhase }: {
+function IsoScreen({ step, phase }: {
   step: Step;
   phase: PhaseKey | null;
-  playing: boolean;
-  onPlayingChange: (v: boolean) => void;
-  onPhase: (p: PhaseKey | null) => void;
 }) {
   const timerLeft = useExec((s) => s.timerLeft);
   const timerTotal = useExec((s) => s.timerTotal);
@@ -542,13 +555,7 @@ function IsoScreen({ step, phase, playing, onPlayingChange, onPhase }: {
         </Row>
       </View>
 
-      <VideoCard
-        step={step}
-        phase={phase}
-        playing={playing}
-        onPlayingChange={onPlayingChange}
-        onPhase={onPhase}
-      />
+      <CadenceSection step={step} phase={phase} />
 
       {done && <IsoRpe value={rpe} onChange={setRpe} />}
     </View>
@@ -721,9 +728,6 @@ function CombinedTransition({ step }: { step: Step }) {
     <View style={xs.transition}>
       <Text style={xs.transitionEyebrow}>A SEGUIR • SEM DESCANSO</Text>
       <View style={xs.transitionCard}>
-        <View style={xs.transitionThumb}>
-          <DemoPlayer exId={next.id} item={step.entry} hideControls hideBadge playing={false} />
-        </View>
         <View style={xs.transitionBody}>
           <Text style={xs.transitionName} numberOfLines={2}>{next.name}</Text>
           <Text style={xs.transitionMeta}>
@@ -1206,13 +1210,16 @@ const xs = StyleSheet.create({
   progressTrack: { width: '100%', height: 4, borderRadius: 99, backgroundColor: '#2A2B30', overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 99, backgroundColor: '#E8112D' },
   scroll: { flex: 1, backgroundColor: '#0A0B0E' },
-  scrollContent: { flexGrow: 1, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 112 },
+  scrollContent: { flexGrow: 1, paddingTop: 8, paddingHorizontal: 20, paddingBottom: 112 },
   stepWrap: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: 16 },
   stepWrapCenter: { flex: 1, justifyContent: 'center' },
 
-  /* Video: o controle fica sobre o player, sem barra separada. */
-  videoSection: { width: '100%', gap: 8 },
+  videoPinned: {
+    width: '100%', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8, backgroundColor: '#0A0B0E',
+  },
+  videoSection: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   videoCard: { width: '100%', borderRadius: 20, overflow: 'hidden', backgroundColor: '#141519' },
+  cadenceSection: { width: '100%', gap: 8 },
   cadenceHeading: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 2 },
   cadenceHeadingText: { color: C.mut, fontFamily: F.bodyB, fontSize: 10, letterSpacing: 0.8 },
   videoPlayAndroid: {
@@ -1292,10 +1299,6 @@ const xs = StyleSheet.create({
   transitionCard: {
     width: '100%', flexDirection: 'row', alignItems: 'center', gap: 14,
     backgroundColor: '#141519', borderWidth: 1, borderColor: '#2A2B30', borderRadius: 16, padding: 14,
-  },
-  transitionThumb: {
-    width: 116, height: 72, borderRadius: 10, overflow: 'hidden',
-    backgroundColor: '#0A0B0E', borderWidth: 1, borderColor: '#2A2B30',
   },
   transitionBody: { flex: 1, minWidth: 0 },
   transitionName: { color: '#FFFFFF', fontFamily: F.bodyB, fontSize: 19, lineHeight: 24 },
