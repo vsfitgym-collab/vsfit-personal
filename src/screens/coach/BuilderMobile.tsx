@@ -714,7 +714,7 @@ const bs = StyleSheet.create({
   fieldStudent: { flex: 1.5 },
   fieldFocus: { flex: 1 },
   fieldDay: { flex: 1 },
-  configRow: { flexDirection: 'row', gap: 10 },
+  configRow: { position: 'relative', zIndex: 2, elevation: 2, flexDirection: 'row', gap: 10 },
   fieldLabel: { color: '#8E8E93', fontFamily: F.body, fontSize: 12 },
   nameInput: {
     backgroundColor: '#141519',
