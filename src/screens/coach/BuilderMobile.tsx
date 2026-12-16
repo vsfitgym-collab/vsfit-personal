@@ -1,5 +1,5 @@
 ﻿import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -703,6 +703,7 @@ const bs = StyleSheet.create({
     position: 'relative',
     zIndex: 1,
     elevation: 1,
+    ...Platform.select({ web: { zIndex: 100 } }),
     backgroundColor: '#141519',
     borderWidth: 1,
     borderColor: '#2A2B30',
